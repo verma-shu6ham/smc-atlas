@@ -901,6 +901,10 @@
   position: relative;
 }
 
+.chart-host.compact {
+  height: 210px;
+}
+
 .replay-bar {
   display: flex;
   flex-wrap: wrap;

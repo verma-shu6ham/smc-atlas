@@ -19,10 +19,10 @@ export function HomePage({ state, onNavigate }: Props) {
       {/* Editorial Hero */}
       <section className="hero">
         <div>
-          <div className="hero-eyebrow">Visual Price Action Workbook · v0.6</div>
+          <div className="hero-eyebrow">Visual Price Action Workbook · v0.7</div>
           <h1>Learn Smart Money Concepts by seeing, not memorizing.</h1>
           <p className="hero-copy">
-            One slow chapter at a time. Practice on paginated real Coinbase history with IST/UTC sessions, realistic quizzes (≥80%), Blind Replay, Risk Math (Ch. 24), and Honest Backtest Stats (Ch. 25).
+            One slow chapter at a time. Real Coinbase history, IST/UTC sessions, honest Displacement / FVG / OB detectors (with failed zones visible), zero-leak MTF Peek, Risk Math, Backtest Stats, and Baseline Critique.
           </p>
           <div className="hero-actions">
             <button
@@ -143,8 +143,12 @@ export function HomePage({ state, onNavigate }: Props) {
                     ? 'ch04'
                     : part.number === 3
                     ? 'ch09'
+                    : part.number === 4
+                    ? 'ch13'
+                    : part.number === 5
+                    ? 'ch20'
                     : part.number === 6
-                    ? 'ch24'
+                    ? 'ch22'
                     : 'roadmap'
                 )
               }

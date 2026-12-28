@@ -24,6 +24,7 @@ interface Props {
   sessionBands?: SessionBand[];
   decimals: number;
   theme: 'dark' | 'light';
+  compact?: boolean;
   onHoverCandle?: (candle: OHLCV | null) => void;
 }
 
@@ -89,7 +90,7 @@ function getPalette(theme: 'dark' | 'light') {
   };
 }
 
-export function LiveChart({ seriesKey, candles, overlays, sessionBands = [], decimals, theme, onHoverCandle }: Props) {
+export function LiveChart({ seriesKey, candles, overlays, sessionBands = [], decimals, theme, compact = false, onHoverCandle }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<'Candlestick', Time> | null>(null);
@@ -464,7 +465,7 @@ export function LiveChart({ seriesKey, candles, overlays, sessionBands = [], dec
 
   return (
     <div className="chart-host-wrap">
-      <div ref={containerRef} className="chart-host" aria-label="Interactive candlestick chart" />
+      <div ref={containerRef} className={compact ? 'chart-host compact' : 'chart-host'} aria-label="Interactive candlestick chart" />
       {svgSize.w > 0 && (screenSessions.length > 0 || screenZones.length > 0 || screenLabels.length > 0) && (
         <svg
           className="chart-overlay-svg"

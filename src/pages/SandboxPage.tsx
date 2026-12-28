@@ -18,6 +18,7 @@ import { analyzeCandle, formatPrice } from '../lib/candleMath';
 import { availableTimeframesFor, HISTORY_DEPTH_OPTIONS, loadMarketSeries, SYMBOLS, type HistoryDepth } from '../lib/marketApi';
 import { classifyRegime, findRegimeWindowStart, type MarketRegimeLabel } from '../lib/marketRegime';
 import { computeSessionBands, formatBarTimestamp, getActiveSessionTag, type DisplayTZ, type SessionMode } from '../lib/sessions';
+import { buildSyncedHtfCandles, getHtfMapping, readQuickHtfBias } from '../lib/mtfAggregator';
 import type { ChartBookmark, PaperTrade } from '../types/curriculum';
 import type { MarketSeries, OHLCV, Timeframe } from '../types/market';
 import type { OverlayPrimitive } from '../types/detector';
@@ -44,6 +45,7 @@ export function SandboxPage({
   const [historyDepth, setHistoryDepth] = useState<HistoryDepth>(240);
   const [sessionMode, setSessionMode] = useState<SessionMode>('off');
   const [displayTZ, setDisplayTZ] = useState<DisplayTZ>('IST');
+  const [mtfOpen, setMtfOpen] = useState(false);
   const [series, setSeries] = useState<MarketSeries | null>(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -235,6 +237,12 @@ export function SandboxPage({
     [visibleCandles, timeframe, sessionMode]
   );
   const activeSessionTag = latestBar ? getActiveSessionTag(latestBar.time) : 'Off-Killzone';
+  const htfMapping = getHtfMapping(timeframe);
+  const syncedHtf = useMemo(
+    () => (htfMapping ? buildSyncedHtfCandles(visibleCandles, htfMapping.seconds) : { candles: [], openBarStartSec: null }),
+    [visibleCandles, htfMapping]
+  );
+  const htfBias = useMemo(() => readQuickHtfBias(syncedHtf.candles), [syncedHtf.candles]);
 
   const toggleReplay = () => {
     if (!series) return;
@@ -398,6 +406,17 @@ export function SandboxPage({
               <button type="button" className={`seg-btn mono ${displayTZ === 'IST' ? 'active' : ''}`} onClick={() => setDisplayTZ('IST')}>IST</button>
               <button type="button" className={`seg-btn mono ${displayTZ === 'UTC' ? 'active' : ''}`} onClick={() => setDisplayTZ('UTC')}>UTC</button>
             </div>
+            {htfMapping && (
+              <button
+                id="toggle-mtf-btn"
+                type="button"
+                className={`btn btn-sm ${mtfOpen ? 'btn-primary' : ''}`}
+                onClick={() => setMtfOpen((v) => !v)}
+                title="Show Higher-Timeframe context strictly from already-revealed candles (zero future leak)"
+              >
+                MTF {htfMapping.htfLabel}
+              </button>
+            )}
           </div>
 
           {warning && (
@@ -410,6 +429,27 @@ export function SandboxPage({
           {meta.feed === 'snapshot' && !warning && (
             <div style={{ padding: '7px 16px', fontSize: 12, color: 'var(--text-muted)', borderBottom: '1px solid var(--border)', background: 'var(--surface-elevated)' }}>
               {meta.note}
+            </div>
+          )}
+
+          {mtfOpen && htfMapping && syncedHtf.candles.length >= 3 && (
+            <div style={{ borderBottom: '1px solid var(--border)', background: 'var(--bg-subtle)' }}>
+              <div style={{ padding: '6px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 11.5 }}>
+                <span className="mono" style={{ color: 'var(--text-secondary)' }}>
+                  <strong>HTF Context ({htfMapping.htfLabel})</strong> · Built from visible bars only (zero future-close leak)
+                </span>
+                <span className={`pill mono ${htfBias.tone === 'bull' ? 'pill-live' : htfBias.tone === 'bear' ? 'pill-bear' : 'pill-warn'}`} style={{ fontSize: 10.5, padding: '1px 7px' }}>
+                  HTF {htfBias.bias}
+                </span>
+              </div>
+              <LiveChart
+                seriesKey={`htf:${symbol}:${timeframe}:${htfMapping.htf}:${historyDepth}:${refreshNonce}`}
+                candles={syncedHtf.candles}
+                overlays={[]}
+                decimals={meta.decimals}
+                theme={theme}
+                compact
+              />
             </div>
           )}
 
