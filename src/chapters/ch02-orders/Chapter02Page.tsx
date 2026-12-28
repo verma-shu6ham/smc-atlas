@@ -1,12 +1,16 @@
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2, Layers, Scale, ShieldAlert, CheckSquare } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, Layers, Scale, ShieldAlert, CheckSquare } from 'lucide-react';
+import { ChapterGuide } from '../../components/lesson/ChapterGuide';
+import { TryThisCard } from '../../components/lesson/TryThisCard';
 import type { ChapterProgress } from '../../types/curriculum';
+import { CH02_GUIDE } from './guide';
 import { CH02_QUIZ } from './data';
 import { OrderBookLab } from './OrderBookLab';
 import { StopCascadeLab } from './StopCascadeLab';
 import { MythsAndRules } from './MythsAndRules';
 
-type Tab = 'book' | 'stops' | 'myths' | 'quiz';
+type Tab = 'guide' | 'book' | 'stops' | 'myths' | 'quiz';
+const ORDER: Tab[] = ['guide', 'book', 'stops', 'myths', 'quiz'];
 
 interface Props {
   progress?: ChapterProgress;
@@ -15,7 +19,7 @@ interface Props {
 }
 
 export function Chapter02Page({ progress, onSaveProgress, onNextChapter }: Props) {
-  const [tab, setTab] = useState<Tab>('book');
+  const [tab, setTab] = useState<Tab>('guide');
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
 
@@ -37,7 +41,7 @@ export function Chapter02Page({ progress, onSaveProgress, onNextChapter }: Props
           </div>
           <h1>How Markets Actually Execute Orders</h1>
           <p className="chapter-lead">
-            Before learning liquidity sweeps in Part III, understand <em>why</em> price jumps: Market, Limit, and Stop orders interacting inside a real order book.
+            Understand <em>why</em> price jumps and why stop-losses fuel sharp wicks — start with the 3-minute street-market guide before opening the Order Book simulator.
           </p>
         </div>
 
@@ -50,6 +54,10 @@ export function Chapter02Page({ progress, onSaveProgress, onNextChapter }: Props
       </header>
 
       <nav className="tab-strip" role="tablist" aria-label="Chapter 2 sections">
+        <button type="button" role="tab" aria-selected={tab === 'guide'} className={`tab-btn ${tab === 'guide' ? 'active' : ''}`} onClick={() => setTab('guide')}>
+          <BookOpen size={15} />
+          0. Read First
+        </button>
         <button type="button" role="tab" aria-selected={tab === 'book'} className={`tab-btn ${tab === 'book' ? 'active' : ''}`} onClick={() => setTab('book')}>
           <Layers size={15} />
           1. Order Book Lab
@@ -68,8 +76,33 @@ export function Chapter02Page({ progress, onSaveProgress, onNextChapter }: Props
         </button>
       </nav>
 
-      {tab === 'book' && <OrderBookLab />}
-      {tab === 'stops' && <StopCascadeLab />}
+      {tab === 'guide' && (
+        <ChapterGuide content={CH02_GUIDE} nextLabel="Open 1. Order Book Lab" onStartLab={() => setTab('book')} />
+      )}
+      {tab === 'book' && (
+        <>
+          <TryThisCard
+            steps={[
+              'Keep "Deep (Major)" selected and tap "Market Buy 50" — note the Spread and how many levels got eaten.',
+              'Now switch to "Thin (Illiquid)", drag Order Size to 80, and tap "Market Buy 80" — watch Slippage spike!',
+              'Tap "+ Limit Buy (30)" — notice it sits patiently in the green Bids without jumping the price immediately.',
+            ]}
+          />
+          <OrderBookLab />
+        </>
+      )}
+      {tab === 'stops' && (
+        <>
+          <TryThisCard
+            steps={[
+              'On "Long Stops (SSL)", tap Next through steps 1 → 4 and watch red dots turn into a forced selling wick.',
+              'Pay attention to Step 4: the giant green Limit BUY absorbed all forced sellers and snapped price back up.',
+              'Switch to "Short Stops (BSL)" to see the exact mirror image above resistance.',
+            ]}
+          />
+          <StopCascadeLab />
+        </>
+      )}
       {tab === 'myths' && <MythsAndRules />}
       {tab === 'quiz' && (
         <div className="panel panel-pad">
@@ -151,38 +184,37 @@ export function Chapter02Page({ progress, onSaveProgress, onNextChapter }: Props
         </div>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 22, paddingTop: 18, borderTop: '1px solid var(--border)' }}>
-        <button
-          type="button"
-          className="btn"
-          disabled={tab === 'book'}
-          onClick={() => {
-            const order: Tab[] = ['book', 'stops', 'myths', 'quiz'];
-            const idx = order.indexOf(tab);
-            if (idx > 0) setTab(order[idx - 1]);
-          }}
-        >
-          Previous Step
-        </button>
-
-        {tab !== 'quiz' ? (
+      {tab !== 'guide' && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 22, paddingTop: 18, borderTop: '1px solid var(--border)' }}>
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn"
             onClick={() => {
-              const order: Tab[] = ['book', 'stops', 'myths', 'quiz'];
-              const idx = order.indexOf(tab);
-              if (idx < order.length - 1) setTab(order[idx + 1]);
+              const idx = ORDER.indexOf(tab);
+              if (idx > 0) setTab(ORDER[idx - 1]);
             }}
           >
-            Next Step <ArrowRight size={14} />
+            Previous Step
           </button>
-        ) : (
-          <button type="button" className="btn btn-primary" onClick={onNextChapter}>
-            Go to Chapter 3 <ArrowRight size={14} />
-          </button>
-        )}
-      </div>
+
+          {tab !== 'quiz' ? (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                const idx = ORDER.indexOf(tab);
+                if (idx < ORDER.length - 1) setTab(ORDER[idx + 1]);
+              }}
+            >
+              Next Step <ArrowRight size={14} />
+            </button>
+          ) : (
+            <button type="button" className="btn btn-primary" onClick={onNextChapter}>
+              Go to Chapter 3 <ArrowRight size={14} />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

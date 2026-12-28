@@ -25,7 +25,7 @@ export function HomePage({ state, onNavigate }: Props) {
       {/* Editorial Hero */}
       <section className="hero">
         <div>
-          <div className="hero-eyebrow">Visual Price Action Workbook · v0.2</div>
+          <div className="hero-eyebrow">Visual Price Action Workbook · v0.2.1</div>
           <h1>Learn Smart Money Concepts by seeing, not memorizing.</h1>
           <p className="hero-copy">
             One slow chapter at a time. Explore interactive candle & order-book labs, test your eye with click-on-chart drills, and stack live chapter detectors directly onto BTC, Gold, EUR/USD, and NIFTY 50 charts.
