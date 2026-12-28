@@ -11,15 +11,15 @@ export function HomePage({ state, onNavigate }: Props) {
   const activeCount = CHAPTERS.filter((c) => c.status === 'active').length;
   const completedCount = Object.values(state.progress).filter((p) => p.completed).length;
   const nextPending = CHAPTERS.find((c) => c.status === 'active' && !state.progress[c.id]?.completed);
-  const nextTarget = nextPending ? { id: nextPending.id, label: `Continue: Chapter ${nextPending.number}` } : { id: 'ch08', label: 'Review Part II' };
-  const part2Done = ['ch04', 'ch05', 'ch06', 'ch07', 'ch08'].filter((id) => state.progress[id]?.completed).length;
+  const nextTarget = nextPending ? { id: nextPending.id, label: `Continue: Chapter ${nextPending.number}` } : { id: 'ch12', label: 'Review Part III' };
+  const part3Done = ['ch09', 'ch10', 'ch11', 'ch12'].filter((id) => state.progress[id]?.completed).length;
 
   return (
     <div>
       {/* Editorial Hero */}
       <section className="hero">
         <div>
-          <div className="hero-eyebrow">Visual Price Action Workbook · v0.3</div>
+          <div className="hero-eyebrow">Visual Price Action Workbook · v0.4</div>
           <h1>Learn Smart Money Concepts by seeing, not memorizing.</h1>
           <p className="hero-copy">
             One slow chapter at a time. Read plain-English visual guides, practice inside interactive labs, and stack live chapter detectors directly onto BTC, Gold, EUR/USD, and NIFTY 50 charts.
@@ -103,10 +103,10 @@ export function HomePage({ state, onNavigate }: Props) {
           <div className="metric-note">{activeCount} interactive chapters live now</div>
         </div>
         <div className="metric-cell">
-          <div className="metric-label">Part II · Structure</div>
-          <div className="metric-value mono">{part2Done} / 5</div>
+          <div className="metric-label">Part III · Liquidity</div>
+          <div className="metric-value mono">{part3Done} / 4</div>
           <div className="metric-note">
-            {part2Done === 5 ? 'All structure chapters complete!' : 'Ch. 4–8 + BOS/CHoCH live now'}
+            {part3Done === 4 ? 'All liquidity chapters complete!' : 'Ch. 9–12 + EQH/EQL & Sweeps live'}
           </div>
         </div>
         <div className="metric-cell">
@@ -135,7 +135,7 @@ export function HomePage({ state, onNavigate }: Props) {
               key={part.number}
               type="button"
               className="part-tile"
-              onClick={() => onNavigate(part.number === 1 ? 'ch01' : part.number === 2 ? 'ch04' : 'roadmap')}
+              onClick={() => onNavigate(part.number === 1 ? 'ch01' : part.number === 2 ? 'ch04' : part.number === 3 ? 'ch09' : 'roadmap')}
             >
               <div className="part-tile-top">
                 <span>PART {part.roman}</span>

@@ -106,8 +106,9 @@ export const CHAPTERS: ChapterMeta[] = [
     part: 3,
     title: 'What Liquidity Means on a Chart',
     subtitle: 'Map where stop-losses and breakout orders naturally cluster.',
-    status: 'planned',
+    status: 'active',
     topics: ['Buy-Side vs. Sell-Side Liquidity', 'Resting order clusters', 'Institutional fill mechanics'],
+    quizCount: 5,
   },
   {
     id: 'ch10',
@@ -115,9 +116,10 @@ export const CHAPTERS: ChapterMeta[] = [
     part: 3,
     title: 'The Complete Map of Liquidity Pools',
     subtitle: 'EQH/EQL, PDH/PDL, session highs/lows, trendlines, IRL vs. ERL.',
-    status: 'planned',
+    status: 'active',
     detectorId: 'ch10-eqhl',
     topics: ['Equal highs & lows', 'PDH/PDL, PWH/PWL & sessions', 'Trendline & retail S/R clusters'],
+    quizCount: 5,
   },
   {
     id: 'ch11',
@@ -125,8 +127,9 @@ export const CHAPTERS: ChapterMeta[] = [
     part: 3,
     title: 'Inducement (IDM)',
     subtitle: 'Avoid early-entry traps by confirming whether inducement has been swept.',
-    status: 'planned',
+    status: 'active',
     topics: ['Why price creates early traps', 'Mechanical swing validation', 'Patience before entry'],
+    quizCount: 5,
   },
   {
     id: 'ch12',
@@ -134,9 +137,11 @@ export const CHAPTERS: ChapterMeta[] = [
     part: 3,
     title: 'Liquidity Sweeps vs. Runs vs. Breakouts',
     subtitle: 'Tell a sharp rejection sweep apart from genuine expansion acceptance.',
-    status: 'planned',
+    status: 'active',
     detectorId: 'ch12-sweeps',
     topics: ['Sweep anatomy & close-back', 'Liquidity run vs. sweep', 'Live sweep checklist'],
+    drillCount: 3,
+    quizCount: 5,
   },
   // Part IV
   {
