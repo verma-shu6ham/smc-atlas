@@ -19,10 +19,10 @@ export function HomePage({ state, onNavigate }: Props) {
       {/* Editorial Hero */}
       <section className="hero">
         <div>
-          <div className="hero-eyebrow">Visual Price Action Workbook · v0.4</div>
+          <div className="hero-eyebrow">Visual Price Action Workbook · v0.5</div>
           <h1>Learn Smart Money Concepts by seeing, not memorizing.</h1>
           <p className="hero-copy">
-            One slow chapter at a time. Read plain-English visual guides, practice inside interactive labs, and stack live chapter detectors directly onto BTC, Gold, EUR/USD, and NIFTY 50 charts.
+            One slow chapter at a time. Read plain-English visual guides, pass realistic quizzes (≥80%), and practice blind Long / Short / Pass decisions with fees & R-multiples logged offline.
           </p>
           <div className="hero-actions">
             <button
@@ -110,9 +110,9 @@ export function HomePage({ state, onNavigate }: Props) {
           </div>
         </div>
         <div className="metric-cell">
-          <div className="metric-label">Saved Observations</div>
-          <div className="metric-value mono">{state.bookmarks.length}</div>
-          <div className="metric-note">Notes saved locally on this device</div>
+          <div className="metric-label">Replay Journal</div>
+          <div className="metric-value mono">{(state.trades ?? []).length} trades</div>
+          <div className="metric-note">{state.bookmarks.length} chart note(s) saved offline</div>
         </div>
       </div>
 

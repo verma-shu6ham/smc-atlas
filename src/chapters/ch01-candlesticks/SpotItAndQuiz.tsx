@@ -166,14 +166,18 @@ export function SpotItAndQuiz({ bestQuizScore, completed, onFinishQuiz, onOpenSa
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 18 }}>
           <div>
             <h3 className="panel-title">Chapter 1 Checkpoint Quiz</h3>
-            <p className="panel-sub">Answer all 5 questions to save completion locally on your device</p>
+            <p className="panel-sub">Answer all 5 questions · Score <strong>4/5 (80%)</strong> to mark complete locally</p>
           </div>
-          {completed && bestQuizScore !== null && (
+          {completed && bestQuizScore !== null ? (
             <span className="pill pill-live">
               <CheckCircle2 size={13} />
-              Completed · Best {bestQuizScore}/{CH01_QUIZ.length}
+              Passed · Best {bestQuizScore}/{CH01_QUIZ.length}
             </span>
-          )}
+          ) : bestQuizScore !== null ? (
+            <span className="pill pill-warn mono">
+              Best so far: {bestQuizScore}/{CH01_QUIZ.length}
+            </span>
+          ) : null}
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -231,19 +235,21 @@ export function SpotItAndQuiz({ bestQuizScore, completed, onFinishQuiz, onOpenSa
               disabled={!allAnswered}
               onClick={handleSubmitQuiz}
             >
-              Check Answers & Save Progress
+              Submit &amp; Grade (4/5 to Pass)
             </button>
           ) : (
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-              <span className={`pill ${quizScore >= 4 ? 'pill-live' : 'pill-warn'}`}>
-                Score: <strong className="mono">{quizScore}/{CH01_QUIZ.length}</strong>
+              <span className={`pill ${quizScore >= 4 ? 'pill-live' : 'pill-bear'}`}>
+                Score: <strong className="mono">{quizScore}/{CH01_QUIZ.length}</strong> · {quizScore >= 4 ? 'Passed!' : 'Need 4/5'}
               </span>
               <button type="button" className="btn" onClick={handleRetake}>
                 Retake Quiz
               </button>
-              <button type="button" className="btn btn-primary" onClick={onOpenSandbox}>
-                Practice on Real Chart <ArrowRight size={14} />
-              </button>
+              {quizScore >= 4 && (
+                <button type="button" className="btn btn-primary" onClick={onOpenSandbox}>
+                  Practice on Real Chart <ArrowRight size={14} />
+                </button>
+              )}
             </div>
           )}
         </div>

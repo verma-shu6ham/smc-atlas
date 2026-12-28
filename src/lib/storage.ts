@@ -1,4 +1,4 @@
-import type { AppState, ChartBookmark } from '../types/curriculum';
+import type { AppState, ChartBookmark, PaperTrade } from '../types/curriculum';
 
 const STORAGE_KEY = 'smc_atlas_state_v1';
 
@@ -8,8 +8,33 @@ export const DEFAULT_STATE: AppState = {
   defaultTimeframe: '15m',
   progress: {},
   bookmarks: [],
+  trades: [],
   updatedAt: new Date().toISOString(),
 };
+
+function sanitizeBookmarks(input: unknown): ChartBookmark[] {
+  if (!Array.isArray(input)) return [];
+  return input.filter(
+    (b): b is ChartBookmark =>
+      Boolean(b) &&
+      typeof b === 'object' &&
+      typeof (b as ChartBookmark).id === 'string' &&
+      typeof (b as ChartBookmark).symbol === 'string' &&
+      typeof (b as ChartBookmark).note === 'string'
+  );
+}
+
+function sanitizeTrades(input: unknown): PaperTrade[] {
+  if (!Array.isArray(input)) return [];
+  return input.filter(
+    (t): t is PaperTrade =>
+      Boolean(t) &&
+      typeof t === 'object' &&
+      typeof (t as PaperTrade).id === 'string' &&
+      typeof (t as PaperTrade).symbol === 'string' &&
+      typeof (t as PaperTrade).direction === 'string'
+  );
+}
 
 export function loadAppState(): AppState {
   try {
@@ -24,7 +49,8 @@ export function loadAppState(): AppState {
           ? parsed.defaultTimeframe
           : '15m',
       progress: parsed.progress && typeof parsed.progress === 'object' ? parsed.progress : {},
-      bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
+      bookmarks: sanitizeBookmarks(parsed.bookmarks),
+      trades: sanitizeTrades(parsed.trades),
       updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
     };
   } catch {
@@ -45,7 +71,7 @@ export function exportStateJson(state: AppState): string {
   return JSON.stringify(
     {
       app: 'smc-atlas',
-      schemaVersion: 1,
+      schemaVersion: 2,
       exportedAt: new Date().toISOString(),
       state,
     },
@@ -60,15 +86,6 @@ export function parseImportedState(rawText: string): AppState {
   if (!candidate || typeof candidate !== 'object') {
     throw new Error('Backup file format is invalid.');
   }
-  const bookmarks: ChartBookmark[] = Array.isArray(candidate.bookmarks)
-    ? candidate.bookmarks.filter(
-        (b): b is ChartBookmark =>
-          Boolean(b) &&
-          typeof b.id === 'string' &&
-          typeof b.symbol === 'string' &&
-          typeof b.note === 'string'
-      )
-    : [];
 
   return {
     theme: candidate.theme === 'light' ? 'light' : 'dark',
@@ -78,7 +95,8 @@ export function parseImportedState(rawText: string): AppState {
         ? candidate.defaultTimeframe
         : '15m',
     progress: candidate.progress && typeof candidate.progress === 'object' ? candidate.progress : {},
-    bookmarks,
+    bookmarks: sanitizeBookmarks(candidate.bookmarks),
+    trades: sanitizeTrades(candidate.trades),
     updatedAt: new Date().toISOString(),
   };
 }

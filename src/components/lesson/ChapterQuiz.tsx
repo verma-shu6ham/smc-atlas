@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, RotateCcw } from 'lucide-react';
 import type { ChapterProgress, QuizQuestion } from '../../types/curriculum';
+
+const PASS_RATIO = 0.8;
 
 interface Props {
   title: string;
@@ -27,6 +29,8 @@ export function ChapterQuiz({
   const [submitted, setSubmitted] = useState(false);
 
   const score = questions.reduce((sum, q) => sum + (answers[q.id] === q.correctIndex ? 1 : 0), 0);
+  const passNeeded = Math.ceil(questions.length * PASS_RATIO);
+  const passed = score >= passNeeded;
   const allAnswered = questions.every((q) => answers[q.id] !== undefined);
 
   return (
@@ -34,13 +38,17 @@ export function ChapterQuiz({
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 18 }}>
         <div>
           <h3 className="panel-title">{title}</h3>
-          <p className="panel-sub">{subtitle}</p>
+          <p className="panel-sub">{subtitle} · Score <strong>{passNeeded}/{questions.length} (80%)</strong> to mark complete</p>
         </div>
-        {progress?.completed && progress.bestQuizScore !== null && (
+        {progress?.completed ? (
           <span className="pill pill-live">
-            <CheckCircle2 size={13} /> Best {progress.bestQuizScore}/{questions.length}
+            <CheckCircle2 size={13} /> Passed · Best {progress.bestQuizScore}/{questions.length}
           </span>
-        )}
+        ) : progress?.bestQuizScore !== null && progress?.bestQuizScore !== undefined ? (
+          <span className="pill pill-warn mono">
+            Best so far: {progress.bestQuizScore}/{questions.length}
+          </span>
+        ) : null}
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -59,7 +67,9 @@ export function ChapterQuiz({
                   if (submitted) {
                     if (optIdx === q.correctIndex) cls += ' correct';
                     else if (picked === optIdx) cls += ' wrong';
-                  } else if (picked === optIdx) cls += ' selected';
+                  } else if (picked === optIdx) {
+                    cls += ' selected';
+                  }
                   return (
                     <button
                       key={opt}
@@ -98,19 +108,21 @@ export function ChapterQuiz({
               onFinish(score, questions.length, drillsPassed);
             }}
           >
-            Check Answers & Save Progress
+            Submit & Grade ({passNeeded}/{questions.length} to Pass)
           </button>
         ) : (
           <>
-            <span className={`pill ${score >= Math.ceil(questions.length * 0.75) ? 'pill-live' : 'pill-warn'}`}>
-              Score: <strong className="mono">{score}/{questions.length}</strong>
+            <span className={`pill ${passed ? 'pill-live' : 'pill-bear'}`}>
+              Score: <strong className="mono">{score}/{questions.length}</strong> · {passed ? 'Passed!' : `Need ${passNeeded}/${questions.length}`}
             </span>
             <button type="button" className="btn" onClick={() => { setAnswers({}); setSubmitted(false); }}>
-              Retake Quiz
+              <RotateCcw size={13} /> Retake Quiz
             </button>
-            <button type="button" className="btn btn-primary" onClick={onNext}>
-              {nextLabel} <ArrowRight size={14} />
-            </button>
+            {passed && (
+              <button type="button" className="btn btn-primary" onClick={onNext}>
+                {nextLabel} <ArrowRight size={14} />
+              </button>
+            )}
           </>
         )}
       </div>

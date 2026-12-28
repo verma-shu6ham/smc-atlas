@@ -122,13 +122,17 @@ export function Ch03DrillAndQuiz({ bestQuizScore, completed, onFinishQuiz, onOpe
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, marginBottom: 18 }}>
           <div>
             <h3 className="panel-title">Chapter 3 Checkpoint Quiz</h3>
-            <p className="panel-sub">Finish to complete all of Part I — then test Swings live in the Chart Sandbox</p>
+            <p className="panel-sub">Score <strong>4/5 (80%)</strong> to complete Part I — then test Swings live in the Chart Sandbox</p>
           </div>
-          {completed && bestQuizScore !== null && (
+          {completed && bestQuizScore !== null ? (
             <span className="pill pill-live">
-              <CheckCircle2 size={13} /> Best {bestQuizScore}/{CH03_QUIZ.length}
+              <CheckCircle2 size={13} /> Passed · Best {bestQuizScore}/{CH03_QUIZ.length}
             </span>
-          )}
+          ) : bestQuizScore !== null ? (
+            <span className="pill pill-warn mono">
+              Best so far: {bestQuizScore}/{CH03_QUIZ.length}
+            </span>
+          ) : null}
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -175,7 +179,7 @@ export function Ch03DrillAndQuiz({ bestQuizScore, completed, onFinishQuiz, onOpe
           })}
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 18 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 18 }}>
           {!submitted ? (
             <button
               type="button"
@@ -186,19 +190,21 @@ export function Ch03DrillAndQuiz({ bestQuizScore, completed, onFinishQuiz, onOpe
                 onFinishQuiz(score, CH03_QUIZ.length, drillPassCount);
               }}
             >
-              Check Answers & Complete Part I
+              Submit &amp; Grade (4/5 to Pass)
             </button>
           ) : (
             <>
-              <span className={`pill ${score >= 4 ? 'pill-live' : 'pill-warn'}`}>
-                Score: <strong className="mono">{score}/{CH03_QUIZ.length}</strong>
+              <span className={`pill ${score >= 4 ? 'pill-live' : 'pill-bear'}`}>
+                Score: <strong className="mono">{score}/{CH03_QUIZ.length}</strong> · {score >= 4 ? 'Passed!' : 'Need 4/5'}
               </span>
               <button type="button" className="btn" onClick={() => { setAnswers({}); setSubmitted(false); }}>
                 Retake Quiz
               </button>
-              <button type="button" className="btn btn-primary" onClick={onOpenSandbox}>
-                Test Swings on Live Chart <ArrowRight size={14} />
-              </button>
+              {score >= 4 && (
+                <button type="button" className="btn btn-primary" onClick={onOpenSandbox}>
+                  Test Swings on Live Chart <ArrowRight size={14} />
+                </button>
+              )}
             </>
           )}
         </div>

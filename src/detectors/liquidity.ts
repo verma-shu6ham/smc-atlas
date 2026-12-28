@@ -187,7 +187,7 @@ export const eqhlDetector: SmcDetector = {
         fromTime: lv.firstTime,
         toTime: lv.secondTime,
         price: lv.price,
-        label: lv.kind,
+        label: '',
         dashed: true,
         tone: 'warn',
       });
@@ -251,7 +251,7 @@ export const sweepsDetector: SmcDetector = {
         fromTime: sw.swingTime,
         toTime: sw.sweepTime,
         price: sw.swingPrice,
-        label: `${sw.side} Swp`,
+        label: '',
         dashed: true,
         tone,
       });

@@ -1549,3 +1549,41 @@
   }
 }
 
+/* Live Chart SVG Overlay Layer (Zones & Line Labels) */
+.chart-host-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.chart-overlay-svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* Blind Replay Trade Ticket Inputs */
+.ticket-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.ticket-input {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.ticket-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+

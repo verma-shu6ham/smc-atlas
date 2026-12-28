@@ -46,11 +46,32 @@ export interface ChartBookmark {
   createdAt: string;
 }
 
+export interface PaperTrade {
+  id: string;
+  symbol: string;
+  timeframe: string;
+  direction: 'long' | 'short' | 'pass';
+  setupTag: string;
+  entryTime: number;
+  entryPrice: number;
+  stopLoss?: number;
+  takeProfit?: number;
+  exitTime?: number;
+  exitPrice?: number;
+  riskPct: number;
+  feeBps: number; // round-trip spread + fees in basis points
+  outcome: 'open' | 'win' | 'loss' | 'breakeven' | 'pass';
+  rMultiple: number; // net R after feeBps
+  note?: string;
+  createdAt: string;
+}
+
 export interface AppState {
   theme: 'dark' | 'light';
   defaultSymbol: string;
   defaultTimeframe: '1m' | '5m' | '15m' | '1h' | '4h' | '1d';
   progress: Record<string, ChapterProgress>;
   bookmarks: ChartBookmark[];
+  trades: PaperTrade[];
   updatedAt: string;
 }

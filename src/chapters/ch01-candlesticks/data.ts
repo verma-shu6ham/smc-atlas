@@ -152,10 +152,10 @@ export const CH01_QUIZ: QuizQuestion[] = [
     id: 'q1',
     prompt: 'A candle opens at 100, rallies to 112, dips to 98, and closes at 101. What is the dominant story?',
     options: [
-      'Strong bullish breakout because it closed green',
+      'Strong bullish breakout because the close ended green',
       'Heavy seller rejection from the highs (long upper wick)',
-      'Zero volatility during the session',
-      'Sellers had no participation',
+      'Clean range expansion driven equally by buyers and sellers',
+      'Uncontested buyer control straight through the close',
     ],
     correctIndex: 1,
     explanation:
@@ -189,22 +189,23 @@ export const CH01_QUIZ: QuizQuestion[] = [
   },
   {
     id: 'q4',
-    prompt: 'True or False: Every long lower wick automatically means "buy right now, price must reverse up."',
+    prompt: 'Why can buying every long lower-wick "hammer" candle blindly lose money over time?',
     options: [
-      'True — a hammer guarantees a bullish reversal',
-      'False — wicks only matter in context (location, liquidity, follow-through)',
+      'Lower wicks only ever predict downward continuation',
+      'A long lower wick only carries real odds in context — at meaningful liquidity/structure levels with follow-through',
+      'Hammers only work on daily charts, never on intraday charts',
     ],
     correctIndex: 1,
     explanation:
-      'A random pin bar in the middle of chop often fails. SMC waits for rejection wicks *at meaningful levels* plus subsequent confirmation (which we cover in Parts II–III).',
+      'A random pin bar in the middle of chop often fails. SMC waits for rejection wicks at meaningful levels plus subsequent confirmation (Parts II–III).',
   },
   {
     id: 'q5',
     prompt: 'Two 1H charts show an identical Doji candle. Why might their next moves differ completely?',
     options: [
-      'They cannot differ — identical OHLC always produces identical outcomes',
+      'Identical 1H OHLC values always imply identical lower-timeframe order flow',
       'One Doji may hide a fake breakout sweep inside the 15m bars while the other hides quiet sideways chop',
-      'Only broker colors change the meaning',
+      'The closing price of a Doji is ignored when calculating 15m swings',
     ],
     correctIndex: 1,
     explanation:

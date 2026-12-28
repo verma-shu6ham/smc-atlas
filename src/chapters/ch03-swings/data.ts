@@ -145,7 +145,7 @@ export const CH03_QUIZ: QuizQuestion[] = [
     options: [
       'You see far fewer swings — only the biggest weekly extremes',
       'You see many more minor internal swings (more detail, more noise)',
-      'The candles themselves change price',
+      'Historical swings stop lagging and confirm instantaneously on the current tick',
     ],
     correctIndex: 1,
     explanation:
@@ -175,8 +175,8 @@ export const CH03_QUIZ: QuizQuestion[] = [
     id: 'c3q5',
     prompt: 'What is the smartest decision during a choppy, low-quality market full of overlapping wicks and zero clean swings?',
     options: [
-      'Force double position size to make quick scalps',
-      'Zoom into the 1-second chart to invent trades',
+      'Widen stops and trade both directions inside the middle of the chop',
+      'Lower your swing lookback to 1 bar so every minor wiggle counts as a setup',
       'Recognize poor structure and stay patient / flat until displacement returns',
     ],
     correctIndex: 2,

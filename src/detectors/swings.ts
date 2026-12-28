@@ -91,17 +91,26 @@ export const swingsDetector: SmcDetector = {
       ],
       default: 'simple',
     },
+    {
+      key: 'showLag',
+      label: 'Show confirmation lag bars',
+      type: 'boolean',
+      default: false,
+    },
   ],
   defaultParams: {
     lookback: 2,
     labelStyle: 'simple',
+    showLag: false,
   },
   detect(candles, params): OverlayPrimitive[] {
     const lookback = Number(params.lookback ?? 2);
     const labelStyle = String(params.labelStyle ?? 'simple') === 'structure' ? 'structure' : 'simple';
+    const showLag = Boolean(params.showLag ?? false);
     const swings = findSwings(candles, lookback, labelStyle);
+    const out: OverlayPrimitive[] = [];
 
-    return swings.map((s) => {
+    for (const s of swings) {
       const tone =
         labelStyle === 'structure'
           ? s.label === 'HH' || s.label === 'HL'
@@ -113,7 +122,7 @@ export const swingsDetector: SmcDetector = {
           ? 'bear'
           : 'bull';
 
-      return {
+      out.push({
         kind: 'marker',
         id: `sw-${s.kind}-${s.time}`,
         time: s.time,
@@ -121,7 +130,23 @@ export const swingsDetector: SmcDetector = {
         position: s.kind === 'high' ? 'above' : 'below',
         label: s.label,
         tone,
-      };
-    });
+      });
+
+      if (showLag && s.index + lookback < candles.length) {
+        const confirmBar = candles[s.index + lookback];
+        out.push({
+          kind: 'hline',
+          id: `sw-lag-${s.kind}-${s.time}`,
+          fromTime: s.time,
+          toTime: confirmBar.time,
+          price: s.price,
+          label: `+${lookback}b`,
+          dashed: true,
+          tone: 'info',
+        });
+      }
+    }
+
+    return out;
   },
 };

@@ -133,6 +133,7 @@ export default function App() {
   const saveChapterProgress = (chapterId: ActiveChapterId) => (score: number, total: number, drillsPassed: number) => {
     setState((prev) => {
       const existing = prev.progress[chapterId];
+      const passedNow = total > 0 && score / total >= 0.8;
       const best =
         existing?.bestQuizScore !== null && existing?.bestQuizScore !== undefined
           ? Math.max(existing.bestQuizScore, score)
@@ -142,15 +143,23 @@ export default function App() {
         progress: {
           ...prev.progress,
           [chapterId]: {
-            completed: true,
+            completed: Boolean(existing?.completed) || passedNow,
             bestQuizScore: best,
             quizTotal: total,
             drillsPassed: Math.max(existing?.drillsPassed ?? 0, drillsPassed),
-            completedAt: existing?.completedAt ?? new Date().toISOString(),
+            completedAt: existing?.completedAt ?? (passedNow ? new Date().toISOString() : undefined),
           },
         },
       };
     });
+  };
+
+  const handleLogTrade = (trade: import('./types/curriculum').PaperTrade) => {
+    setState((prev) => ({ ...prev, trades: [trade, ...(prev.trades ?? [])] }));
+  };
+
+  const handleDeleteTrade = (id: string) => {
+    setState((prev) => ({ ...prev, trades: (prev.trades ?? []).filter((t) => t.id !== id) }));
   };
 
   const handleAddBookmark = (bm: ChartBookmark) => {
@@ -208,8 +217,8 @@ export default function App() {
           </button>
 
           <button type="button" className={`nav-item ${view === 'roadmap' ? 'active' : ''}`} onClick={() => setView('roadmap')}>
-            <span className="nav-item-left"><Map size={16} /><span>Roadmap & Notes</span></span>
-            <span className="nav-badge">{state.bookmarks.length}</span>
+            <span className="nav-item-left"><Map size={16} /><span>Roadmap &amp; Log</span></span>
+            <span className="nav-badge">{state.bookmarks.length + (state.trades?.length ?? 0)}</span>
           </button>
 
           <div className="nav-section-label" style={{ marginTop: 10 }}>Part I · Foundations</div>
@@ -344,10 +353,11 @@ export default function App() {
               defaultTimeframe={state.defaultTimeframe}
               onChangeDefaults={handleChangeDefaults}
               onAddBookmark={handleAddBookmark}
+              onLogTrade={handleLogTrade}
             />
           )}
           {view === 'roadmap' && (
-            <RoadmapPage state={state} onOpenChapter={openChapter} onDeleteBookmark={handleDeleteBookmark} onOpenBackup={() => setBackupOpen(true)} />
+            <RoadmapPage state={state} onOpenChapter={openChapter} onDeleteBookmark={handleDeleteBookmark} onDeleteTrade={handleDeleteTrade} onOpenBackup={() => setBackupOpen(true)} />
           )}
         </main>
       </div>

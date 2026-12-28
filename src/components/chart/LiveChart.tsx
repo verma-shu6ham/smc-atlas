@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CandlestickSeries,
   ColorType,
@@ -14,14 +14,34 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import type { OHLCV } from '../../types/market';
-import type { OverlayPrimitive } from '../../types/detector';
+import type { OverlayPrimitive, OverlayTone } from '../../types/detector';
 
 interface Props {
+  seriesKey: string;
   candles: OHLCV[];
   overlays: OverlayPrimitive[];
   decimals: number;
   theme: 'dark' | 'light';
   onHoverCandle?: (candle: OHLCV | null) => void;
+}
+
+interface ScreenZone {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  label: string;
+  tone: OverlayTone;
+  midY?: number;
+}
+
+interface ScreenLineLabel {
+  id: string;
+  x: number;
+  y: number;
+  label: string;
+  tone: OverlayTone;
 }
 
 function getPalette(theme: 'dark' | 'light') {
@@ -36,6 +56,10 @@ function getPalette(theme: 'dark' | 'light') {
       bear: '#C73C3C',
       warn: '#B3780C',
       info: '#256AB0',
+      bullFill: 'rgba(13, 138, 96, 0.14)',
+      bearFill: 'rgba(199, 60, 60, 0.14)',
+      warnFill: 'rgba(179, 120, 12, 0.14)',
+      infoFill: 'rgba(37, 106, 176, 0.14)',
     };
   }
   return {
@@ -48,19 +72,116 @@ function getPalette(theme: 'dark' | 'light') {
     bear: '#E05252',
     warn: '#D99B26',
     info: '#4B91D6',
+    bullFill: 'rgba(24, 169, 121, 0.16)',
+    bearFill: 'rgba(224, 82, 82, 0.16)',
+    warnFill: 'rgba(217, 155, 38, 0.16)',
+    infoFill: 'rgba(75, 145, 214, 0.16)',
   };
 }
 
-export function LiveChart({ candles, overlays, decimals, theme, onHoverCandle }: Props) {
+export function LiveChart({ seriesKey, candles, overlays, decimals, theme, onHoverCandle }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<'Candlestick', Time> | null>(null);
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const hlineSeriesRef = useRef<ISeriesApi<'Line', Time>[]>([]);
   const candleMapRef = useRef<Map<number, OHLCV>>(new Map());
+  const overlaysRef = useRef<OverlayPrimitive[]>(overlays);
+  const candlesRef = useRef<OHLCV[]>(candles);
   const hoverCbRef = useRef(onHoverCandle);
+  const lastFittedKeyRef = useRef<string>('');
+  const rafRef = useRef<number>(0);
+
+  const [svgSize, setSvgSize] = useState({ w: 0, h: 0 });
+  const [screenZones, setScreenZones] = useState<ScreenZone[]>([]);
+  const [screenLabels, setScreenLabels] = useState<ScreenLineLabel[]>([]);
 
   hoverCbRef.current = onHoverCandle;
+  overlaysRef.current = overlays;
+  candlesRef.current = candles;
+
+  // Sync SVG overlay coordinates (zones + crisp hline labels) with chart pan/zoom
+  const syncSvgOverlay = useCallback(() => {
+    const chart = chartRef.current;
+    const series = seriesRef.current;
+    const el = containerRef.current;
+    if (!chart || !series || !el) return;
+
+    const width = el.clientWidth;
+    const height = el.clientHeight;
+    if (width <= 0 || height <= 0) return;
+
+    const plotRight = Math.max(0, width - chart.priceScale('right').width());
+    const curCandles = candlesRef.current;
+    const firstTime = curCandles[0]?.time ?? 0;
+    const lastTime = curCandles[curCandles.length - 1]?.time ?? 0;
+    const ts = chart.timeScale();
+
+    const resolveX = (t: number, isEnd: boolean): number | null => {
+      const c = ts.timeToCoordinate(t as UTCTimestamp);
+      if (c !== null) return c;
+      if (t <= firstTime) return 0;
+      if (t >= lastTime) return plotRight;
+      return isEnd ? plotRight : 0;
+    };
+
+    const nextZones: ScreenZone[] = [];
+    const nextLabels: ScreenLineLabel[] = [];
+
+    for (const o of overlaysRef.current) {
+      if (o.kind === 'zone') {
+        const x1Raw = resolveX(o.fromTime, false);
+        const x2Raw = resolveX(o.toTime, true);
+        const yTop = series.priceToCoordinate(o.top);
+        const yBot = series.priceToCoordinate(o.bottom);
+        if (x1Raw === null || x2Raw === null || yTop === null || yBot === null) continue;
+        const x1 = Math.max(0, Math.min(plotRight, Math.min(x1Raw, x2Raw)));
+        const x2 = Math.max(0, Math.min(plotRight, Math.max(x1Raw, x2Raw)));
+        const top = Math.min(yTop, yBot);
+        const bot = Math.max(yTop, yBot);
+        if (x2 - x1 < 4 || bot - top < 2) continue;
+
+        let midY: number | undefined;
+        if (o.midpoint) {
+          const my = series.priceToCoordinate((o.top + o.bottom) / 2);
+          if (my !== null) midY = my;
+        }
+        nextZones.push({
+          id: o.id,
+          x: x1,
+          y: top,
+          w: x2 - x1,
+          h: bot - top,
+          label: o.label,
+          tone: o.tone,
+          midY,
+        });
+      } else if (o.kind === 'hline' && o.label) {
+        const x1Raw = resolveX(o.fromTime, false);
+        const x2Raw = resolveX(o.toTime, true);
+        const py = series.priceToCoordinate(o.price);
+        if (x1Raw === null || x2Raw === null || py === null) continue;
+        const midX = (x1Raw + x2Raw) / 2;
+        if (midX < 18 || midX > plotRight - 18 || py < 12 || py > height - 30) continue;
+        nextLabels.push({
+          id: o.id,
+          x: midX,
+          y: py - 5,
+          label: o.label,
+          tone: o.tone,
+        });
+      }
+    }
+
+    setSvgSize((prev) => (prev.w === width && prev.h === height ? prev : { w: width, h: height }));
+    setScreenZones(nextZones);
+    setScreenLabels(nextLabels.slice(-18)); // keep labels clean without crowding
+  }, []);
+
+  const scheduleSync = useCallback(() => {
+    cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(syncSvgOverlay);
+  }, [syncSvgOverlay]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -126,18 +247,24 @@ export function LiveChart({ candles, overlays, decimals, theme, onHoverCandle }:
     const markersApi = createSeriesMarkers(series, []);
 
     chart.subscribeCrosshairMove((param) => {
-      if (!hoverCbRef.current) return;
-      if (!param.time || typeof param.time !== 'number') {
-        hoverCbRef.current(null);
-        return;
+      if (hoverCbRef.current) {
+        if (!param.time || typeof param.time !== 'number') {
+          hoverCbRef.current(null);
+        } else {
+          hoverCbRef.current(candleMapRef.current.get(param.time) ?? null);
+        }
       }
-      hoverCbRef.current(candleMapRef.current.get(param.time) ?? null);
+      scheduleSync();
     });
+
+    chart.timeScale().subscribeVisibleLogicalRangeChange(scheduleSync);
+    chart.timeScale().subscribeVisibleTimeRangeChange(scheduleSync);
 
     const ro = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect;
       if (rect && rect.width > 0 && rect.height > 0) {
         chart.applyOptions({ width: Math.floor(rect.width), height: Math.floor(rect.height) });
+        scheduleSync();
       }
     });
     ro.observe(el);
@@ -147,6 +274,7 @@ export function LiveChart({ candles, overlays, decimals, theme, onHoverCandle }:
     markersRef.current = markersApi;
 
     return () => {
+      cancelAnimationFrame(rafRef.current);
       ro.disconnect();
       hlineSeriesRef.current = [];
       markersApi.detach();
@@ -181,7 +309,8 @@ export function LiveChart({ candles, overlays, decimals, theme, onHoverCandle }:
       wickUpColor: pal.bull,
       wickDownColor: pal.bear,
     });
-  }, [theme]);
+    scheduleSync();
+  }, [theme, scheduleSync]);
 
   useEffect(() => {
     seriesRef.current?.applyOptions({
@@ -193,6 +322,7 @@ export function LiveChart({ candles, overlays, decimals, theme, onHoverCandle }:
     });
   }, [decimals]);
 
+  // Update candle series WITHOUT resetting user zoom/pan during Replay stepping!
   useEffect(() => {
     const series = seriesRef.current;
     if (!series) return;
@@ -209,17 +339,23 @@ export function LiveChart({ candles, overlays, decimals, theme, onHoverCandle }:
     });
     candleMapRef.current = map;
     series.setData(formatted);
-    if (candles.length > 0 && candles.length <= 120) {
-      chartRef.current?.timeScale().fitContent();
-    } else if (candles.length > 120) {
-      chartRef.current?.timeScale().setVisibleLogicalRange({
-        from: candles.length - 88,
-        to: candles.length + 3,
-      });
-    }
-  }, [candles]);
 
-  // Apply marker & horizontal line overlays (BOS / CHoCH lines!)
+    // Only fit/reset viewport when switching symbol/timeframe, never on Replay bar steps
+    if (lastFittedKeyRef.current !== seriesKey && candles.length > 0) {
+      lastFittedKeyRef.current = seriesKey;
+      if (candles.length <= 120) {
+        chartRef.current?.timeScale().fitContent();
+      } else {
+        chartRef.current?.timeScale().setVisibleLogicalRange({
+          from: candles.length - 88,
+          to: candles.length + 5,
+        });
+      }
+    }
+    scheduleSync();
+  }, [candles, seriesKey, scheduleSync]);
+
+  // Apply markers + horizontal line segments + schedule SVG zone sync
   useEffect(() => {
     const chart = chartRef.current;
     const markersApi = markersRef.current;
@@ -229,7 +365,6 @@ export function LiveChart({ candles, overlays, decimals, theme, onHoverCandle }:
     const toneColor = (tone: 'bull' | 'bear' | 'warn' | 'info') =>
       tone === 'bull' ? pal.bull : tone === 'bear' ? pal.bear : tone === 'warn' ? pal.warn : pal.info;
 
-    // Update markers
     const markers: SeriesMarker<Time>[] = overlays
       .filter((o): o is Extract<OverlayPrimitive, { kind: 'marker' }> => o.kind === 'marker')
       .map((m): SeriesMarker<Time> => ({
@@ -243,7 +378,6 @@ export function LiveChart({ candles, overlays, decimals, theme, onHoverCandle }:
 
     markersApi.setMarkers(markers);
 
-    // Clear previous dynamic line series
     for (const ls of hlineSeriesRef.current) {
       try {
         chart.removeSeries(ls);
@@ -253,10 +387,9 @@ export function LiveChart({ candles, overlays, decimals, theme, onHoverCandle }:
     }
     hlineSeriesRef.current = [];
 
-    // Draw horizontal structural line segments (capped to latest 28 lines for speed)
     const lines = overlays
       .filter((o): o is Extract<OverlayPrimitive, { kind: 'hline' }> => o.kind === 'hline')
-      .slice(-28);
+      .slice(-50);
 
     for (const ln of lines) {
       if (ln.toTime <= ln.fromTime) continue;
@@ -274,7 +407,93 @@ export function LiveChart({ candles, overlays, decimals, theme, onHoverCandle }:
       ]);
       hlineSeriesRef.current.push(ls);
     }
-  }, [overlays, theme]);
 
-  return <div ref={containerRef} className="chart-host" aria-label="Interactive candlestick chart" />;
+    scheduleSync();
+  }, [overlays, theme, scheduleSync]);
+
+  const pal = getPalette(theme);
+  const zoneStroke = (tone: OverlayTone) =>
+    tone === 'bull' ? pal.bull : tone === 'bear' ? pal.bear : tone === 'warn' ? pal.warn : pal.info;
+  const zoneFill = (tone: OverlayTone) =>
+    tone === 'bull' ? pal.bullFill : tone === 'bear' ? pal.bearFill : tone === 'warn' ? pal.warnFill : pal.infoFill;
+  const labelColor = (tone: OverlayTone) =>
+    tone === 'bull' ? pal.bull : tone === 'bear' ? pal.bear : tone === 'warn' ? pal.warn : pal.info;
+
+  return (
+    <div className="chart-host-wrap">
+      <div ref={containerRef} className="chart-host" aria-label="Interactive candlestick chart" />
+      {svgSize.w > 0 && (screenZones.length > 0 || screenLabels.length > 0) && (
+        <svg
+          className="chart-overlay-svg"
+          width={svgSize.w}
+          height={svgSize.h}
+          viewBox={`0 0 ${svgSize.w} ${svgSize.h}`}
+          aria-hidden="true"
+        >
+          {screenZones.map((z) => (
+            <g key={z.id}>
+              <rect
+                x={z.x}
+                y={z.y}
+                width={z.w}
+                height={z.h}
+                fill={zoneFill(z.tone)}
+                stroke={zoneStroke(z.tone)}
+                strokeWidth={1}
+                strokeDasharray="4 3"
+                rx={2}
+              />
+              {z.midY !== undefined && (
+                <line
+                  x1={z.x}
+                  x2={z.x + z.w}
+                  y1={z.midY}
+                  y2={z.midY}
+                  stroke={zoneStroke(z.tone)}
+                  strokeWidth={1}
+                  strokeDasharray="2 3"
+                  opacity={0.75}
+                />
+              )}
+              {z.w >= 26 && z.h >= 15 && (
+                <text
+                  x={z.x + 6}
+                  y={z.y + 12}
+                  fill={zoneStroke(z.tone)}
+                  stroke={pal.bg}
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
+                  fontSize="10"
+                  fontFamily="'JetBrains Mono', monospace"
+                  fontWeight="700"
+                >
+                  {z.w >= 86 ? z.label : z.label.includes('TP') ? 'TP' : z.label.includes('SL') ? 'SL' : z.label.slice(0, 4)}
+                </text>
+              )}
+            </g>
+          ))}
+
+          {screenLabels.map((lbl) => (
+            <text
+              key={lbl.id}
+              x={lbl.x}
+              y={lbl.y}
+              textAnchor="middle"
+              fill={labelColor(lbl.tone)}
+              stroke={pal.bg}
+              strokeWidth={3.5}
+              strokeLinejoin="round"
+              paintOrder="stroke"
+              fontSize="9.5"
+              fontFamily="'JetBrains Mono', monospace"
+              fontWeight="700"
+            >
+              {lbl.label}
+            </text>
+          ))}
+        </svg>
+      )}
+    </div>
+  );
 }

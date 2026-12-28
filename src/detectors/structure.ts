@@ -109,7 +109,7 @@ function breaksToOverlays(breaks: StructureBreak[], filterKind: 'BOS' | 'CHoCH')
       fromTime: b.brokenSwingTime,
       toTime: b.breakTime,
       price: b.brokenPrice,
-      label: `${b.kind}${b.direction === 'bull' ? ' ↑' : ' ↓'}`,
+      label: '',
       dashed: b.kind === 'CHoCH',
       tone,
     });

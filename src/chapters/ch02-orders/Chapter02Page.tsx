@@ -109,13 +109,17 @@ export function Chapter02Page({ progress, onSaveProgress, onNextChapter }: Props
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, marginBottom: 18 }}>
             <div>
               <h3 className="panel-title">Chapter 2 Checkpoint Quiz</h3>
-              <p className="panel-sub">Lock down order execution mechanics before moving to Swings</p>
+              <p className="panel-sub">Lock down order execution mechanics · Score <strong>4/5 (80%)</strong> to mark complete</p>
             </div>
-            {progress?.completed && progress.bestQuizScore !== null && (
+            {progress?.completed && progress.bestQuizScore !== null ? (
               <span className="pill pill-live">
-                <CheckCircle2 size={13} /> Best {progress.bestQuizScore}/{CH02_QUIZ.length}
+                <CheckCircle2 size={13} /> Passed · Best {progress.bestQuizScore}/{CH02_QUIZ.length}
               </span>
-            )}
+            ) : progress?.bestQuizScore !== null && progress?.bestQuizScore !== undefined ? (
+              <span className="pill pill-warn mono">
+                Best so far: {progress.bestQuizScore}/{CH02_QUIZ.length}
+              </span>
+            ) : null}
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -162,22 +166,24 @@ export function Chapter02Page({ progress, onSaveProgress, onNextChapter }: Props
             })}
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 18 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 18 }}>
             {!submitted ? (
               <button type="button" className="btn btn-primary" disabled={!allAnswered} onClick={submitQuiz}>
-                Check Answers & Save Progress
+                Submit &amp; Grade (4/5 to Pass)
               </button>
             ) : (
               <>
-                <span className={`pill ${score >= 4 ? 'pill-live' : 'pill-warn'}`}>
-                  Score: <strong className="mono">{score}/{CH02_QUIZ.length}</strong>
+                <span className={`pill ${score >= 4 ? 'pill-live' : 'pill-bear'}`}>
+                  Score: <strong className="mono">{score}/{CH02_QUIZ.length}</strong> · {score >= 4 ? 'Passed!' : 'Need 4/5'}
                 </span>
                 <button type="button" className="btn" onClick={() => { setAnswers({}); setSubmitted(false); }}>
                   Retake Quiz
                 </button>
-                <button type="button" className="btn btn-primary" onClick={onNextChapter}>
-                  Continue to Chapter 3 <ArrowRight size={14} />
-                </button>
+                {score >= 4 && (
+                  <button type="button" className="btn btn-primary" onClick={onNextChapter}>
+                    Continue to Chapter 3 <ArrowRight size={14} />
+                  </button>
+                )}
               </>
             )}
           </div>
@@ -208,11 +214,11 @@ export function Chapter02Page({ progress, onSaveProgress, onNextChapter }: Props
             >
               Next Step <ArrowRight size={14} />
             </button>
-          ) : (
+          ) : progress?.completed ? (
             <button type="button" className="btn btn-primary" onClick={onNextChapter}>
               Go to Chapter 3 <ArrowRight size={14} />
             </button>
-          )}
+          ) : null}
         </div>
       )}
     </div>

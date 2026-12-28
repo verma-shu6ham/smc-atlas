@@ -12,10 +12,11 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { LiveChart } from '../components/chart/LiveChart';
+import { ReplayTradePanel } from '../components/chart/ReplayTradePanel';
 import { DETECTOR_REGISTRY } from '../detectors/registry';
 import { analyzeCandle, formatPrice } from '../lib/candleMath';
 import { availableTimeframesFor, loadMarketSeries, SYMBOLS } from '../lib/marketApi';
-import type { ChartBookmark } from '../types/curriculum';
+import type { ChartBookmark, PaperTrade } from '../types/curriculum';
 import type { MarketSeries, OHLCV, Timeframe } from '../types/market';
 import type { OverlayPrimitive } from '../types/detector';
 
@@ -25,62 +26,69 @@ interface Props {
   defaultTimeframe: Timeframe;
   onChangeDefaults: (symbol: string, tf: Timeframe) => void;
   onAddBookmark: (bookmark: ChartBookmark) => void;
+  onLogTrade: (trade: PaperTrade) => void;
 }
 
-export function SandboxPage({ theme, defaultSymbol, defaultTimeframe, onChangeDefaults, onAddBookmark }: Props) {
+export function SandboxPage({
+  theme,
+  defaultSymbol,
+  defaultTimeframe,
+  onChangeDefaults,
+  onAddBookmark,
+  onLogTrade,
+}: Props) {
   const [symbol, setSymbol] = useState(defaultSymbol);
   const [timeframe, setTimeframe] = useState<Timeframe>(defaultTimeframe);
   const [series, setSeries] = useState<MarketSeries | null>(null);
+  const [refreshNonce, setRefreshNonce] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
 
-  // Blind Bar-by-Bar Replay State
+  // Blind Bar-by-Bar Replay + Paper Trade State
   const [replayOn, setReplayOn] = useState(false);
   const [replayCount, setReplayCount] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [openTrade, setOpenTrade] = useState<PaperTrade | null>(null);
+  const [lastClosedTrade, setLastClosedTrade] = useState<PaperTrade | null>(null);
 
-  // Hovered candle OHLC inspector
   const [hovered, setHovered] = useState<OHLCV | null>(null);
 
   // Detector plugin states (Default OFF so eyes train first!)
-  const [enabledDetectors, setEnabledDetectors] = useState<Record<string, boolean>>({
-    'ch01-rejection-wicks': false,
-  });
+  const [enabledDetectors, setEnabledDetectors] = useState<Record<string, boolean>>({});
   const [detectorParams, setDetectorParams] = useState<Record<string, Record<string, number | string | boolean>>>(() => {
     const init: Record<string, Record<string, number | string | boolean>> = {};
     for (const d of DETECTOR_REGISTRY) init[d.id] = { ...d.defaultParams };
     return init;
   });
 
-  // Observation note form
   const [note, setNote] = useState('');
   const [savedFlash, setSavedFlash] = useState(false);
 
   const meta = SYMBOLS.find((s) => s.id === symbol) ?? SYMBOLS[0];
   const allowedTfs = availableTimeframesFor(symbol);
 
-  const fetchData = useCallback(
-    async (sym: string, tf: Timeframe, force = false) => {
-      setLoading(true);
-      setError(null);
-      setWarning(null);
-      setPlaying(false);
-      try {
-        const res = await loadMarketSeries(sym, tf, force);
-        setSeries(res.series);
-        if (res.warning) setWarning(res.warning);
-        setReplayOn(false);
-        setReplayCount(res.series.candles.length);
-        setHovered(null);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unable to load chart data.');
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
-  );
+  const fetchData = useCallback(async (sym: string, tf: Timeframe, force = false) => {
+    setLoading(true);
+    setError(null);
+    setWarning(null);
+    setPlaying(false);
+    setOpenTrade(null);
+    setLastClosedTrade(null);
+    try {
+      const res = await loadMarketSeries(sym, tf, force);
+      setSeries(res.series);
+      if (force) setRefreshNonce((n) => n + 1);
+      if (res.warning) setWarning(res.warning);
+      setReplayOn(false);
+      setReplayCount(res.series.candles.length);
+      setHovered(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load chart data.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     const nextTf = allowedTfs.includes(timeframe) ? timeframe : allowedTfs[0];
@@ -93,7 +101,6 @@ export function SandboxPage({ theme, defaultSymbol, defaultTimeframe, onChangeDe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol, timeframe]);
 
-  // Auto-play timer for bar-by-bar replay
   useEffect(() => {
     if (!playing || !replayOn || !series) return;
     if (replayCount >= series.candles.length) {
@@ -118,6 +125,51 @@ export function SandboxPage({ theme, defaultSymbol, defaultTimeframe, onChangeDe
     return series.candles.slice(0, Math.max(15, replayCount));
   }, [series, replayOn, replayCount]);
 
+  const latestBar = visibleCandles[visibleCandles.length - 1] ?? null;
+
+  // Conservative worst-case SL/TP hit engine evaluated as Replay steps forward
+  useEffect(() => {
+    if (!openTrade || !latestBar || latestBar.time <= openTrade.entryTime) return;
+    const sl = openTrade.stopLoss ?? 0;
+    const tp = openTrade.takeProfit ?? 0;
+    const riskDist = Math.max(Math.abs(openTrade.entryPrice - sl), 1e-9);
+    const feeR = (openTrade.entryPrice * (openTrade.feeBps / 10000)) / riskDist;
+
+    let closed: PaperTrade | null = null;
+    if (openTrade.direction === 'long') {
+      if (latestBar.low <= sl) {
+        closed = { ...openTrade, outcome: 'loss', exitTime: latestBar.time, exitPrice: sl, rMultiple: -1 - feeR };
+      } else if (latestBar.high >= tp) {
+        closed = {
+          ...openTrade,
+          outcome: 'win',
+          exitTime: latestBar.time,
+          exitPrice: tp,
+          rMultiple: (tp - openTrade.entryPrice) / riskDist - feeR,
+        };
+      }
+    } else if (openTrade.direction === 'short') {
+      if (latestBar.high >= sl) {
+        closed = { ...openTrade, outcome: 'loss', exitTime: latestBar.time, exitPrice: sl, rMultiple: -1 - feeR };
+      } else if (latestBar.low <= tp) {
+        closed = {
+          ...openTrade,
+          outcome: 'win',
+          exitTime: latestBar.time,
+          exitPrice: tp,
+          rMultiple: (openTrade.entryPrice - tp) / riskDist - feeR,
+        };
+      }
+    }
+
+    if (closed) {
+      setOpenTrade(null);
+      setLastClosedTrade(closed);
+      setPlaying(false);
+      onLogTrade(closed);
+    }
+  }, [latestBar, openTrade, onLogTrade]);
+
   const overlays = useMemo<OverlayPrimitive[]>(() => {
     if (visibleCandles.length === 0) return [];
     const list: OverlayPrimitive[] = [];
@@ -126,17 +178,55 @@ export function SandboxPage({ theme, defaultSymbol, defaultTimeframe, onChangeDe
         list.push(...d.detect(visibleCandles, detectorParams[d.id] ?? d.defaultParams));
       }
     }
-    return list;
-  }, [visibleCandles, enabledDetectors, detectorParams]);
 
-  const activeBar = hovered ?? visibleCandles[visibleCandles.length - 1] ?? null;
+    // Draw translucent Risk/Reward zone boxes for active Replay paper trade
+    if (openTrade && latestBar && openTrade.stopLoss !== undefined && openTrade.takeProfit !== undefined) {
+      const toTime = Math.max(latestBar.time, openTrade.entryTime + 60);
+      list.push({
+        kind: 'zone',
+        id: `trade-tp-${openTrade.id}`,
+        fromTime: openTrade.entryTime,
+        toTime,
+        top: Math.max(openTrade.entryPrice, openTrade.takeProfit),
+        bottom: Math.min(openTrade.entryPrice, openTrade.takeProfit),
+        label: 'TARGET (TP)',
+        tone: 'bull',
+      });
+      list.push({
+        kind: 'zone',
+        id: `trade-sl-${openTrade.id}`,
+        fromTime: openTrade.entryTime,
+        toTime,
+        top: Math.max(openTrade.entryPrice, openTrade.stopLoss),
+        bottom: Math.min(openTrade.entryPrice, openTrade.stopLoss),
+        label: 'RISK (SL)',
+        tone: 'bear',
+      });
+      list.push({
+        kind: 'hline',
+        id: `trade-entry-${openTrade.id}`,
+        fromTime: openTrade.entryTime,
+        toTime,
+        price: openTrade.entryPrice,
+        label: 'ENTRY',
+        dashed: false,
+        tone: 'info',
+      });
+    }
+
+    return list;
+  }, [visibleCandles, enabledDetectors, detectorParams, openTrade, latestBar]);
+
+  const activeBar = hovered ?? latestBar;
   const anatomy = activeBar ? analyzeCandle(activeBar) : null;
 
   const toggleReplay = () => {
     if (!series) return;
+    setOpenTrade(null);
+    setLastClosedTrade(null);
     if (!replayOn) {
       setReplayOn(true);
-      setReplayCount(Math.max(25, series.candles.length - 25));
+      setReplayCount(Math.max(25, series.candles.length - 40));
       setPlaying(false);
     } else {
       setReplayOn(false);
@@ -145,90 +235,106 @@ export function SandboxPage({ theme, defaultSymbol, defaultTimeframe, onChangeDe
     }
   };
 
+  const handleCloseManual = () => {
+    if (!openTrade || !latestBar) return;
+    const sl = openTrade.stopLoss ?? openTrade.entryPrice;
+    const riskDist = Math.max(Math.abs(openTrade.entryPrice - sl), 1e-9);
+    const feeR = (openTrade.entryPrice * (openTrade.feeBps / 10000)) / riskDist;
+    const rawMove = openTrade.direction === 'long' ? latestBar.close - openTrade.entryPrice : openTrade.entryPrice - latestBar.close;
+    const netR = rawMove / riskDist - feeR;
+    const closed: PaperTrade = {
+      ...openTrade,
+      exitTime: latestBar.time,
+      exitPrice: latestBar.close,
+      rMultiple: netR,
+      outcome: Math.abs(netR) < 0.05 ? 'breakeven' : netR > 0 ? 'win' : 'loss',
+    };
+    setOpenTrade(null);
+    setLastClosedTrade(closed);
+    setPlaying(false);
+    onLogTrade(closed);
+  };
+
+  const handleLogPass = (setupTag: string, passNote: string) => {
+    if (!latestBar) return;
+    const t: PaperTrade = {
+      id: `pass-${Date.now()}`,
+      symbol: meta.label,
+      timeframe,
+      direction: 'pass',
+      setupTag,
+      entryTime: latestBar.time,
+      entryPrice: latestBar.close,
+      riskPct: 0,
+      feeBps: 0,
+      outcome: 'pass',
+      rMultiple: 0,
+      note: passNote || 'Passed on unclear/choppy price action.',
+      createdAt: new Date().toISOString(),
+    };
+    setLastClosedTrade(t);
+    onLogTrade(t);
+  };
+
   const handleSaveNote = (e: React.FormEvent) => {
     e.preventDefault();
     if (!note.trim()) return;
-    const bm: ChartBookmark = {
+    onAddBookmark({
       id: `bm-${Date.now()}`,
       symbol: meta.label,
       timeframe,
-      chapterRef: 'Ch. 1 Practice',
+      chapterRef: 'Sandbox Note',
       note: note.trim(),
       priceHint: activeBar ? formatPrice(activeBar.close, meta.decimals) : undefined,
       createdAt: new Date().toISOString(),
-    };
-    onAddBookmark(bm);
+    });
     setNote('');
     setSavedFlash(true);
     window.setTimeout(() => setSavedFlash(false), 1800);
   };
 
-  const activeWickCount = overlays.length;
+  const detectorOverlayCount = overlays.filter((o) => !o.id.startsWith('trade-')).length;
 
   return (
     <div>
       <header className="chapter-header">
         <div>
           <div className="mono" style={{ fontSize: 11.5, color: 'var(--accent)', letterSpacing: '0.07em', textTransform: 'uppercase' }}>
-            Multi-Symbol Chart Sandbox
+            Multi-Symbol Chart Sandbox & Replay Trainer
           </div>
-          <h1>Practice on Real & Snapshot Charts</h1>
+          <h1>Practice Blind Decisions on Charts</h1>
           <p className="chapter-lead">
-            Hover or tap any candle to inspect OHLC pressure ratios. Overlays stay <strong>off by default</strong> — spot rejection wicks first, then toggle the detector to verify.
+            Turn on <strong>Blind Replay Mode</strong> to take Long / Short / Pass decisions with fees & R-multiples logged automatically — detectors stay <strong>off by default</strong>.
           </p>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {series?.freshness === 'live' ? (
-            <span className="pill pill-live">
-              <span className="dot" /> LIVE · Coinbase
-            </span>
+            <span className="pill pill-live"><span className="dot" /> LIVE · Coinbase</span>
           ) : series?.freshness === 'cached' ? (
             <span className="pill pill-warn">CACHED</span>
           ) : (
-            <span className="pill" title={meta.note}>
-              SNAPSHOT
-            </span>
+            <span className="pill" title={meta.note}>SNAPSHOT</span>
           )}
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => void fetchData(symbol, timeframe, true)}
-            disabled={loading}
-            title="Refresh candles"
-          >
-            <RefreshCw size={13} />
-            Refresh
+          <button type="button" className="btn btn-sm" onClick={() => void fetchData(symbol, timeframe, true)} disabled={loading}>
+            <RefreshCw size={13} /> Refresh
           </button>
         </div>
       </header>
 
       <div className="sandbox-layout">
-        {/* Main Chart Column */}
         <div className="panel" style={{ overflow: 'hidden' }}>
-          {/* Symbol & Timeframe Bar */}
           <div className="sandbox-toolbar">
             <div className="segmented" role="group" aria-label="Select symbol">
               {SYMBOLS.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  className={`seg-btn ${symbol === s.id ? 'active' : ''}`}
-                  onClick={() => setSymbol(s.id)}
-                >
+                <button key={s.id} type="button" className={`seg-btn ${symbol === s.id ? 'active' : ''}`} onClick={() => setSymbol(s.id)}>
                   {s.shortLabel}
                 </button>
               ))}
             </div>
-
             <div className="segmented" role="group" aria-label="Select timeframe">
               {allowedTfs.map((tf) => (
-                <button
-                  key={tf}
-                  type="button"
-                  className={`seg-btn mono ${timeframe === tf ? 'active' : ''}`}
-                  onClick={() => setTimeframe(tf)}
-                >
+                <button key={tf} type="button" className={`seg-btn mono ${timeframe === tf ? 'active' : ''}`} onClick={() => setTimeframe(tf)}>
                   {tf.toUpperCase()}
                 </button>
               ))}
@@ -248,7 +354,6 @@ export function SandboxPage({ theme, defaultSymbol, defaultTimeframe, onChangeDe
             </div>
           )}
 
-          {/* Crosshair OHLC + Chapter 1 Anatomy Bar */}
           <div className="ohlc-bar mono">
             {activeBar && anatomy ? (
               <>
@@ -271,21 +376,17 @@ export function SandboxPage({ theme, defaultSymbol, defaultTimeframe, onChangeDe
             )}
           </div>
 
-          {/* Chart Canvas */}
           <div style={{ position: 'relative', minHeight: 340 }}>
             {error ? (
               <div className="empty-state" style={{ padding: '60px 20px' }}>
                 <p style={{ color: 'var(--bear)', marginBottom: 10 }}>{error}</p>
-                <button type="button" className="btn btn-sm" onClick={() => setSymbol('NIFTY50')}>
-                  Switch to Offline Snapshot
-                </button>
+                <button type="button" className="btn btn-sm" onClick={() => setSymbol('NIFTY50')}>Switch to Offline Snapshot</button>
               </div>
             ) : loading && !series ? (
-              <div className="empty-state" style={{ padding: '120px 20px' }}>
-                Loading {meta.label} candles…
-              </div>
+              <div className="empty-state" style={{ padding: '120px 20px' }}>Loading {meta.label} candles…</div>
             ) : (
               <LiveChart
+                seriesKey={`${symbol}:${timeframe}:${refreshNonce}`}
                 candles={visibleCandles}
                 overlays={overlays}
                 decimals={meta.decimals}
@@ -295,7 +396,6 @@ export function SandboxPage({ theme, defaultSymbol, defaultTimeframe, onChangeDe
             )}
           </div>
 
-          {/* Blind Bar-by-Bar Replay Bar */}
           <div className="replay-bar">
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
               <button
@@ -310,33 +410,13 @@ export function SandboxPage({ theme, defaultSymbol, defaultTimeframe, onChangeDe
 
               {replayOn && series && (
                 <>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-icon"
-                    disabled={replayCount <= 20}
-                    onClick={() => setReplayCount((n) => Math.max(20, n - 1))}
-                    title="Previous candle"
-                    aria-label="Previous candle"
-                  >
+                  <button type="button" className="btn btn-sm btn-icon" disabled={replayCount <= 20} onClick={() => setReplayCount((n) => Math.max(20, n - 1))} title="Previous candle" aria-label="Previous candle">
                     <ChevronLeft size={15} />
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-icon"
-                    onClick={() => setPlaying((p) => !p)}
-                    title={playing ? 'Pause replay' : 'Play replay'}
-                    aria-label={playing ? 'Pause replay' : 'Play replay'}
-                  >
+                  <button type="button" className="btn btn-sm btn-icon" onClick={() => setPlaying((p) => !p)} title={playing ? 'Pause replay' : 'Play replay'} aria-label={playing ? 'Pause replay' : 'Play replay'}>
                     {playing ? <Pause size={14} /> : <Play size={14} />}
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-icon"
-                    disabled={replayCount >= series.candles.length}
-                    onClick={() => setReplayCount((n) => Math.min(series.candles.length, n + 1))}
-                    title="Next candle"
-                    aria-label="Next candle"
-                  >
+                  <button id="replay-next-btn" type="button" className="btn btn-sm btn-icon" disabled={replayCount >= series.candles.length} onClick={() => setReplayCount((n) => Math.min(series.candles.length, n + 1))} title="Next candle" aria-label="Next candle">
                     <ChevronRight size={15} />
                   </button>
                   <button
@@ -344,7 +424,9 @@ export function SandboxPage({ theme, defaultSymbol, defaultTimeframe, onChangeDe
                     className="btn btn-sm btn-ghost"
                     onClick={() => {
                       setPlaying(false);
-                      setReplayCount(Math.max(25, series.candles.length - 25));
+                      setOpenTrade(null);
+                      setLastClosedTrade(null);
+                      setReplayCount(Math.max(25, series.candles.length - 40));
                     }}
                     title="Restart replay"
                     aria-label="Restart replay"
@@ -357,13 +439,30 @@ export function SandboxPage({ theme, defaultSymbol, defaultTimeframe, onChangeDe
 
             <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
               {series ? `${visibleCandles.length} / ${series.candles.length} bars` : '—'}
-              {overlays.length > 0 && ` · ${activeWickCount} overlays`}
+              {detectorOverlayCount > 0 && ` · ${detectorOverlayCount} overlays`}
             </div>
           </div>
         </div>
 
-        {/* Right Side: Composable Detector Plugins + Quick Note */}
+        {/* Right Side: Blind Decision Ticket (in Replay) + Detector Tray + Quick Note */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {replayOn && latestBar && (
+            <ReplayTradePanel
+              symbolLabel={meta.label}
+              timeframe={timeframe}
+              decimals={meta.decimals}
+              currentBar={latestBar}
+              openTrade={openTrade}
+              lastClosedTrade={lastClosedTrade}
+              onPlaceTrade={(t) => {
+                setLastClosedTrade(null);
+                setOpenTrade(t);
+              }}
+              onCloseManual={handleCloseManual}
+              onLogPass={handleLogPass}
+            />
+          )}
+
           <div className="panel">
             <div className="panel-header" style={{ padding: '12px 14px' }}>
               <div>
@@ -392,9 +491,7 @@ export function SandboxPage({ theme, defaultSymbol, defaultTimeframe, onChangeDe
                         aria-label={`Toggle ${d.label}`}
                         disabled={!d.available}
                         className={`switch-btn ${isOn ? 'on' : ''}`}
-                        onClick={() =>
-                          setEnabledDetectors((prev) => ({ ...prev, [d.id]: !prev[d.id] }))
-                        }
+                        onClick={() => setEnabledDetectors((prev) => ({ ...prev, [d.id]: !prev[d.id] }))}
                       />
                     </div>
 
@@ -443,21 +540,33 @@ export function SandboxPage({ theme, defaultSymbol, defaultTimeframe, onChangeDe
                                       [d.id]: { ...prev[d.id], [field.key]: e.target.value },
                                     }))
                                   }
-                                  style={{
-                                    padding: '6px 8px',
-                                    borderRadius: 6,
-                                    border: '1px solid var(--border)',
-                                    background: 'var(--bg-subtle)',
-                                    fontSize: 12,
-                                  }}
+                                  style={{ padding: '6px 8px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg-subtle)', fontSize: 12 }}
                                 >
                                   {field.options.map((o) => (
-                                    <option key={o.value} value={o.value}>
-                                      {o.label}
-                                    </option>
+                                    <option key={o.value} value={o.value}>{o.label}</option>
                                   ))}
                                 </select>
                               </div>
+                            );
+                          }
+                          if (field.type === 'boolean') {
+                            return (
+                              <label
+                                key={field.key}
+                                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--text-secondary)', cursor: 'pointer' }}
+                              >
+                                <span>{field.label}</span>
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(val)}
+                                  onChange={(e) =>
+                                    setDetectorParams((prev) => ({
+                                      ...prev,
+                                      [d.id]: { ...prev[d.id], [field.key]: e.target.checked },
+                                    }))
+                                  }
+                                />
+                              </label>
                             );
                           }
                           return null;
@@ -470,19 +579,11 @@ export function SandboxPage({ theme, defaultSymbol, defaultTimeframe, onChangeDe
             </div>
           </div>
 
-          {/* Save Chart Observation */}
           <div className="panel panel-pad">
             <h3 className="panel-title" style={{ marginBottom: 4 }}>Save Observation</h3>
-            <p className="panel-sub" style={{ marginBottom: 10 }}>
-              Record what you notice on {meta.shortLabel} ({timeframe.toUpperCase()})
-            </p>
+            <p className="panel-sub" style={{ marginBottom: 10 }}>Record what you notice on {meta.shortLabel} ({timeframe.toUpperCase()})</p>
             <form className="note-form" onSubmit={handleSaveNote}>
-              <textarea
-                className="textarea"
-                placeholder="e.g., Strong lower rejection wick after sweeping recent low…"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
+              <textarea className="textarea" placeholder="e.g., Swept EQL then displaced upward leaving a gap…" value={note} onChange={(e) => setNote(e.target.value)} />
               <button type="submit" className="btn btn-sm btn-primary" disabled={!note.trim()}>
                 {savedFlash ? <Check size={14} /> : <BookmarkPlus size={14} />}
                 {savedFlash ? 'Saved to Roadmap' : 'Save Note Offline'}
