@@ -4,41 +4,35 @@ import type { AppState } from '../types/curriculum';
 
 interface Props {
   state: AppState;
-  onNavigate: (view: 'home' | 'ch01' | 'ch02' | 'ch03' | 'sandbox' | 'roadmap') => void;
+  onNavigate: (view: string) => void;
 }
 
 export function HomePage({ state, onNavigate }: Props) {
   const activeCount = CHAPTERS.filter((c) => c.status === 'active').length;
   const completedCount = Object.values(state.progress).filter((p) => p.completed).length;
-  const nextChapter =
-    !state.progress['ch01']?.completed
-      ? { id: 'ch01' as const, label: 'Start Chapter 1' }
-      : !state.progress['ch02']?.completed
-      ? { id: 'ch02' as const, label: 'Continue: Chapter 2' }
-      : !state.progress['ch03']?.completed
-      ? { id: 'ch03' as const, label: 'Continue: Chapter 3' }
-      : { id: 'ch03' as const, label: 'Review Part I' };
-  const part1Done = ['ch01', 'ch02', 'ch03'].filter((id) => state.progress[id]?.completed).length;
+  const nextPending = CHAPTERS.find((c) => c.status === 'active' && !state.progress[c.id]?.completed);
+  const nextTarget = nextPending ? { id: nextPending.id, label: `Continue: Chapter ${nextPending.number}` } : { id: 'ch08', label: 'Review Part II' };
+  const part2Done = ['ch04', 'ch05', 'ch06', 'ch07', 'ch08'].filter((id) => state.progress[id]?.completed).length;
 
   return (
     <div>
       {/* Editorial Hero */}
       <section className="hero">
         <div>
-          <div className="hero-eyebrow">Visual Price Action Workbook · v0.2.1</div>
+          <div className="hero-eyebrow">Visual Price Action Workbook · v0.3</div>
           <h1>Learn Smart Money Concepts by seeing, not memorizing.</h1>
           <p className="hero-copy">
-            One slow chapter at a time. Explore interactive candle & order-book labs, test your eye with click-on-chart drills, and stack live chapter detectors directly onto BTC, Gold, EUR/USD, and NIFTY 50 charts.
+            One slow chapter at a time. Read plain-English visual guides, practice inside interactive labs, and stack live chapter detectors directly onto BTC, Gold, EUR/USD, and NIFTY 50 charts.
           </p>
           <div className="hero-actions">
             <button
               id="hero-open-ch01"
               type="button"
               className="btn btn-primary"
-              onClick={() => onNavigate(nextChapter.id)}
+              onClick={() => onNavigate(nextTarget.id)}
             >
               <BookOpen size={15} />
-              {nextChapter.label}
+              {nextTarget.label}
               <ArrowRight size={14} />
             </button>
             <button
@@ -109,10 +103,10 @@ export function HomePage({ state, onNavigate }: Props) {
           <div className="metric-note">{activeCount} interactive chapters live now</div>
         </div>
         <div className="metric-cell">
-          <div className="metric-label">Part I · Foundations</div>
-          <div className="metric-value mono">{part1Done} / 3</div>
+          <div className="metric-label">Part II · Structure</div>
+          <div className="metric-value mono">{part2Done} / 5</div>
           <div className="metric-note">
-            {part1Done === 3 ? 'All foundations complete!' : 'Ch. 1, 2 & 3 unlocked & ready'}
+            {part2Done === 5 ? 'All structure chapters complete!' : 'Ch. 4–8 + BOS/CHoCH live now'}
           </div>
         </div>
         <div className="metric-cell">
@@ -141,7 +135,7 @@ export function HomePage({ state, onNavigate }: Props) {
               key={part.number}
               type="button"
               className="part-tile"
-              onClick={() => onNavigate(part.number === 1 ? 'ch01' : 'roadmap')}
+              onClick={() => onNavigate(part.number === 1 ? 'ch01' : part.number === 2 ? 'ch04' : 'roadmap')}
             >
               <div className="part-tile-top">
                 <span>PART {part.roman}</span>

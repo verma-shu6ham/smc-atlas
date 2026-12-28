@@ -357,7 +357,7 @@ export function SandboxPage({ theme, defaultSymbol, defaultTimeframe, onChangeDe
 
             <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
               {series ? `${visibleCandles.length} / ${series.candles.length} bars` : '—'}
-              {overlays.length > 0 && ` · ${activeWickCount} markers`}
+              {overlays.length > 0 && ` · ${activeWickCount} overlays`}
             </div>
           </div>
         </div>

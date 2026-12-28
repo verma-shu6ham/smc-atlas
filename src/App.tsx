@@ -5,17 +5,26 @@ import {
   CandlestickChart,
   Compass,
   Download,
+  GitBranch,
   Home,
   Layers,
   Map,
   Moon,
+  RefreshCw,
+  Shield,
   Sun,
+  TrendingUp,
   HardDriveDownload,
 } from 'lucide-react';
 import { CHAPTERS } from './chapters/registry';
 import { Chapter01Page } from './chapters/ch01-candlesticks/Chapter01Page';
 import { Chapter02Page } from './chapters/ch02-orders/Chapter02Page';
 import { Chapter03Page } from './chapters/ch03-swings/Chapter03Page';
+import { Chapter04Page } from './chapters/ch04-structure/Chapter04Page';
+import { Chapter05Page } from './chapters/ch05-bos/Chapter05Page';
+import { Chapter06Page } from './chapters/ch06-choch/Chapter06Page';
+import { Chapter07Page } from './chapters/ch07-internal-swing/Chapter07Page';
+import { Chapter08Page } from './chapters/ch08-strong-weak/Chapter08Page';
 import { BackupModal } from './components/BackupModal';
 import { loadAppState, saveAppState } from './lib/storage';
 import { HomePage } from './pages/HomePage';
@@ -25,7 +34,7 @@ import type { AppState, ChartBookmark } from './types/curriculum';
 import type { Timeframe } from './types/market';
 
 type View = 'home' | 'chapter' | 'sandbox' | 'roadmap';
-type ChapterId = 'ch01' | 'ch02' | 'ch03';
+export type ActiveChapterId = 'ch01' | 'ch02' | 'ch03' | 'ch04' | 'ch05' | 'ch06' | 'ch07' | 'ch08';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -44,16 +53,26 @@ function BrandIcon() {
   );
 }
 
-const ACTIVE_NAV_CHAPTERS: { id: ChapterId; label: string; icon: typeof BookOpen }[] = [
+const PART1_NAV: { id: ActiveChapterId; label: string; icon: typeof BookOpen }[] = [
   { id: 'ch01', label: 'Ch. 01 · Candles', icon: BookOpen },
   { id: 'ch02', label: 'Ch. 02 · Orders', icon: Layers },
   { id: 'ch03', label: 'Ch. 03 · Swings', icon: Activity },
 ];
 
+const PART2_NAV: { id: ActiveChapterId; label: string; icon: typeof BookOpen; isNew?: boolean }[] = [
+  { id: 'ch04', label: 'Ch. 04 · Trend', icon: TrendingUp, isNew: true },
+  { id: 'ch05', label: 'Ch. 05 · BOS', icon: GitBranch, isNew: true },
+  { id: 'ch06', label: 'Ch. 06 · CHoCH', icon: RefreshCw, isNew: true },
+  { id: 'ch07', label: 'Ch. 07 · Layers', icon: Layers, isNew: true },
+  { id: 'ch08', label: 'Ch. 08 · Levels', icon: Shield, isNew: true },
+];
+
+const VALID_IDS = new Set<string>([...PART1_NAV, ...PART2_NAV].map((c) => c.id));
+
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadAppState());
   const [view, setView] = useState<View>('home');
-  const [activeChapter, setActiveChapter] = useState<ChapterId>('ch01');
+  const [activeChapter, setActiveChapter] = useState<ActiveChapterId>('ch01');
   const [backupOpen, setBackupOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
@@ -87,14 +106,14 @@ export default function App() {
   };
 
   const openChapter = (id: string) => {
-    if (id === 'ch01' || id === 'ch02' || id === 'ch03') {
-      setActiveChapter(id);
+    if (VALID_IDS.has(id)) {
+      setActiveChapter(id as ActiveChapterId);
       setView('chapter');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
-  const saveChapterProgress = (chapterId: ChapterId) => (score: number, total: number, drillsPassed: number) => {
+  const saveChapterProgress = (chapterId: ActiveChapterId) => (score: number, total: number, drillsPassed: number) => {
     setState((prev) => {
       const existing = prev.progress[chapterId];
       const best =
@@ -135,6 +154,8 @@ export default function App() {
 
   const completedCount = Object.values(state.progress).filter((p) => p.completed).length;
   const pct = Math.round((completedCount / CHAPTERS.length) * 100);
+  const chNum = Number(activeChapter.slice(2));
+  const partLabel = chNum <= 3 ? 'Part I' : 'Part II';
 
   const crumbLabel =
     view === 'home'
@@ -143,7 +164,7 @@ export default function App() {
       ? 'Chart Sandbox'
       : view === 'roadmap'
       ? '26-Chapter Roadmap'
-      : `Part I · Chapter ${activeChapter.slice(2)}`;
+      : `${partLabel} · Chapter ${String(chNum).padStart(2, '0')}`;
 
   return (
     <div className="app-shell">
@@ -160,60 +181,42 @@ export default function App() {
 
         <nav className="sidebar-nav">
           <div className="nav-section-label">Workspace</div>
-          <button
-            type="button"
-            className={`nav-item ${view === 'home' ? 'active' : ''}`}
-            onClick={() => setView('home')}
-          >
-            <span className="nav-item-left">
-              <Home size={16} />
-              <span>Overview</span>
-            </span>
+          <button type="button" className={`nav-item ${view === 'home' ? 'active' : ''}`} onClick={() => setView('home')}>
+            <span className="nav-item-left"><Home size={16} /><span>Overview</span></span>
           </button>
 
-          <button
-            type="button"
-            className={`nav-item ${view === 'sandbox' ? 'active' : ''}`}
-            onClick={() => setView('sandbox')}
-          >
-            <span className="nav-item-left">
-              <CandlestickChart size={16} />
-              <span>Chart Sandbox</span>
-            </span>
+          <button type="button" className={`nav-item ${view === 'sandbox' ? 'active' : ''}`} onClick={() => setView('sandbox')}>
+            <span className="nav-item-left"><CandlestickChart size={16} /><span>Chart Sandbox</span></span>
             <span className="nav-badge">Live</span>
           </button>
 
-          <button
-            type="button"
-            className={`nav-item ${view === 'roadmap' ? 'active' : ''}`}
-            onClick={() => setView('roadmap')}
-          >
-            <span className="nav-item-left">
-              <Map size={16} />
-              <span>Roadmap & Notes</span>
-            </span>
+          <button type="button" className={`nav-item ${view === 'roadmap' ? 'active' : ''}`} onClick={() => setView('roadmap')}>
+            <span className="nav-item-left"><Map size={16} /><span>Roadmap & Notes</span></span>
             <span className="nav-badge">{state.bookmarks.length}</span>
           </button>
 
           <div className="nav-section-label" style={{ marginTop: 10 }}>Part I · Foundations</div>
-          {ACTIVE_NAV_CHAPTERS.map((ch) => {
+          {PART1_NAV.map((ch) => {
             const Icon = ch.icon;
             const isActive = view === 'chapter' && activeChapter === ch.id;
             const isDone = Boolean(state.progress[ch.id]?.completed);
             return (
-              <button
-                key={ch.id}
-                type="button"
-                className={`nav-item ${isActive ? 'active' : ''}`}
-                onClick={() => openChapter(ch.id)}
-              >
-                <span className="nav-item-left">
-                  <Icon size={16} />
-                  <span>{ch.label}</span>
-                </span>
-                <span className={`nav-badge ${isDone ? 'done' : ''}`}>
-                  {isDone ? 'Done' : ch.id === 'ch03' ? 'New' : 'Open'}
-                </span>
+              <button key={ch.id} type="button" className={`nav-item ${isActive ? 'active' : ''}`} onClick={() => openChapter(ch.id)}>
+                <span className="nav-item-left"><Icon size={15} /><span>{ch.label}</span></span>
+                <span className={`nav-badge ${isDone ? 'done' : ''}`}>{isDone ? 'Done' : 'Open'}</span>
+              </button>
+            );
+          })}
+
+          <div className="nav-section-label" style={{ marginTop: 10 }}>Part II · Structure</div>
+          {PART2_NAV.map((ch) => {
+            const Icon = ch.icon;
+            const isActive = view === 'chapter' && activeChapter === ch.id;
+            const isDone = Boolean(state.progress[ch.id]?.completed);
+            return (
+              <button key={ch.id} type="button" className={`nav-item ${isActive ? 'active' : ''}`} onClick={() => openChapter(ch.id)}>
+                <span className="nav-item-left"><Icon size={15} /><span>{ch.label}</span></span>
+                <span className={`nav-badge ${isDone ? 'done' : ''}`}>{isDone ? 'Done' : 'New'}</span>
               </button>
             );
           })}
@@ -231,8 +234,7 @@ export default function App() {
           </div>
 
           <button type="button" className="btn btn-sm" style={{ width: '100%' }} onClick={() => setBackupOpen(true)}>
-            <HardDriveDownload size={14} />
-            Backup / Restore
+            <HardDriveDownload size={14} /> Backup / Restore
           </button>
         </div>
       </aside>
@@ -240,39 +242,20 @@ export default function App() {
       <div className="main-col">
         <header className="topbar">
           <div className="topbar-left">
-            <div className="mobile-brand">
-              <BrandIcon />
-              <span>SMC Atlas</span>
-            </div>
-            <div className="topbar-crumb">
-              SMC Atlas / <strong>{crumbLabel}</strong>
-            </div>
+            <div className="mobile-brand"><BrandIcon /><span>SMC Atlas</span></div>
+            <div className="topbar-crumb">SMC Atlas / <strong>{crumbLabel}</strong></div>
           </div>
 
           <div className="topbar-actions">
             {installPrompt && (
               <button type="button" className="btn btn-sm btn-primary" onClick={() => void handleInstall()}>
-                <Download size={14} />
-                Install App
+                <Download size={14} /> Install App
               </button>
             )}
-            <button
-              type="button"
-              className="btn btn-icon btn-ghost"
-              onClick={() => setBackupOpen(true)}
-              title="Backup or restore progress"
-              aria-label="Backup or restore progress"
-            >
+            <button type="button" className="btn btn-icon btn-ghost" onClick={() => setBackupOpen(true)} title="Backup or restore progress" aria-label="Backup or restore progress">
               <HardDriveDownload size={16} />
             </button>
-            <button
-              id="theme-toggle-btn"
-              type="button"
-              className="btn btn-icon"
-              onClick={toggleTheme}
-              title={state.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              aria-label="Toggle color theme"
-            >
+            <button id="theme-toggle-btn" type="button" className="btn btn-icon" onClick={toggleTheme} title={state.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} aria-label="Toggle color theme">
               {state.theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             </button>
           </div>
@@ -283,31 +266,34 @@ export default function App() {
             <HomePage
               state={state}
               onNavigate={(v) => {
-                if (v === 'ch01' || v === 'ch02' || v === 'ch03') openChapter(v);
-                else setView(v);
+                if (VALID_IDS.has(v)) openChapter(v);
+                else setView(v as View);
               }}
             />
           )}
           {view === 'chapter' && activeChapter === 'ch01' && (
-            <Chapter01Page
-              progress={state.progress['ch01']}
-              onSaveProgress={saveChapterProgress('ch01')}
-              onOpenSandbox={() => setView('sandbox')}
-            />
+            <Chapter01Page progress={state.progress['ch01']} onSaveProgress={saveChapterProgress('ch01')} onOpenSandbox={() => setView('sandbox')} />
           )}
           {view === 'chapter' && activeChapter === 'ch02' && (
-            <Chapter02Page
-              progress={state.progress['ch02']}
-              onSaveProgress={saveChapterProgress('ch02')}
-              onNextChapter={() => openChapter('ch03')}
-            />
+            <Chapter02Page progress={state.progress['ch02']} onSaveProgress={saveChapterProgress('ch02')} onNextChapter={() => openChapter('ch03')} />
           )}
           {view === 'chapter' && activeChapter === 'ch03' && (
-            <Chapter03Page
-              progress={state.progress['ch03']}
-              onSaveProgress={saveChapterProgress('ch03')}
-              onOpenSandbox={() => setView('sandbox')}
-            />
+            <Chapter03Page progress={state.progress['ch03']} onSaveProgress={saveChapterProgress('ch03')} onOpenSandbox={() => openChapter('ch04')} />
+          )}
+          {view === 'chapter' && activeChapter === 'ch04' && (
+            <Chapter04Page progress={state.progress['ch04']} onSaveProgress={saveChapterProgress('ch04')} onNextChapter={() => openChapter('ch05')} />
+          )}
+          {view === 'chapter' && activeChapter === 'ch05' && (
+            <Chapter05Page progress={state.progress['ch05']} onSaveProgress={saveChapterProgress('ch05')} onNextChapter={() => openChapter('ch06')} onOpenSandbox={() => setView('sandbox')} />
+          )}
+          {view === 'chapter' && activeChapter === 'ch06' && (
+            <Chapter06Page progress={state.progress['ch06']} onSaveProgress={saveChapterProgress('ch06')} onNextChapter={() => openChapter('ch07')} onOpenSandbox={() => setView('sandbox')} />
+          )}
+          {view === 'chapter' && activeChapter === 'ch07' && (
+            <Chapter07Page progress={state.progress['ch07']} onSaveProgress={saveChapterProgress('ch07')} onNextChapter={() => openChapter('ch08')} />
+          )}
+          {view === 'chapter' && activeChapter === 'ch08' && (
+            <Chapter08Page progress={state.progress['ch08']} onSaveProgress={saveChapterProgress('ch08')} onOpenSandbox={() => setView('sandbox')} />
           )}
           {view === 'sandbox' && (
             <SandboxPage
@@ -319,60 +305,29 @@ export default function App() {
             />
           )}
           {view === 'roadmap' && (
-            <RoadmapPage
-              state={state}
-              onOpenChapter={openChapter}
-              onDeleteBookmark={handleDeleteBookmark}
-              onOpenBackup={() => setBackupOpen(true)}
-            />
+            <RoadmapPage state={state} onOpenChapter={openChapter} onDeleteBookmark={handleDeleteBookmark} onOpenBackup={() => setBackupOpen(true)} />
           )}
         </main>
       </div>
 
       <nav className="bottom-nav" aria-label="Mobile navigation">
         <div className="bottom-nav-inner">
-          <button
-            type="button"
-            className={`bottom-tab ${view === 'home' ? 'active' : ''}`}
-            onClick={() => setView('home')}
-          >
-            <Home size={18} />
-            <span>Home</span>
+          <button type="button" className={`bottom-tab ${view === 'home' ? 'active' : ''}`} onClick={() => setView('home')}>
+            <Home size={18} /><span>Home</span>
           </button>
-          <button
-            type="button"
-            className={`bottom-tab ${view === 'chapter' ? 'active' : ''}`}
-            onClick={() => setView('chapter')}
-          >
-            <BookOpen size={18} />
-            <span>Ch. {Number(activeChapter.slice(2))}</span>
+          <button type="button" className={`bottom-tab ${view === 'chapter' ? 'active' : ''}`} onClick={() => setView('chapter')}>
+            <BookOpen size={18} /><span>Ch. {chNum}</span>
           </button>
-          <button
-            type="button"
-            className={`bottom-tab ${view === 'sandbox' ? 'active' : ''}`}
-            onClick={() => setView('sandbox')}
-          >
-            <CandlestickChart size={18} />
-            <span>Chart</span>
+          <button type="button" className={`bottom-tab ${view === 'sandbox' ? 'active' : ''}`} onClick={() => setView('sandbox')}>
+            <CandlestickChart size={18} /><span>Chart</span>
           </button>
-          <button
-            type="button"
-            className={`bottom-tab ${view === 'roadmap' ? 'active' : ''}`}
-            onClick={() => setView('roadmap')}
-          >
-            <Compass size={18} />
-            <span>Book</span>
+          <button type="button" className={`bottom-tab ${view === 'roadmap' ? 'active' : ''}`} onClick={() => setView('roadmap')}>
+            <Compass size={18} /><span>Book</span>
           </button>
         </div>
       </nav>
 
-      {backupOpen && (
-        <BackupModal
-          state={state}
-          onImport={(next) => setState(next)}
-          onClose={() => setBackupOpen(false)}
-        />
-      )}
+      {backupOpen && <BackupModal state={state} onImport={(next) => setState(next)} onClose={() => setBackupOpen(false)} />}
     </div>
   );
 }

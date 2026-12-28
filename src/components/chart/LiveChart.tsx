@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import {
   CandlestickSeries,
   ColorType,
+  LineSeries,
+  LineStyle,
   createChart,
   createSeriesMarkers,
   type IChartApi,
@@ -54,12 +56,12 @@ export function LiveChart({ candles, overlays, decimals, theme, onHoverCandle }:
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<'Candlestick', Time> | null>(null);
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
+  const hlineSeriesRef = useRef<ISeriesApi<'Line', Time>[]>([]);
   const candleMapRef = useRef<Map<number, OHLCV>>(new Map());
   const hoverCbRef = useRef(onHoverCandle);
 
   hoverCbRef.current = onHoverCandle;
 
-  // Create chart once
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -146,6 +148,7 @@ export function LiveChart({ candles, overlays, decimals, theme, onHoverCandle }:
 
     return () => {
       ro.disconnect();
+      hlineSeriesRef.current = [];
       markersApi.detach();
       chart.remove();
       chartRef.current = null;
@@ -155,7 +158,6 @@ export function LiveChart({ candles, overlays, decimals, theme, onHoverCandle }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Theme updates without rebuilding chart
   useEffect(() => {
     const chart = chartRef.current;
     const series = seriesRef.current;
@@ -181,7 +183,6 @@ export function LiveChart({ candles, overlays, decimals, theme, onHoverCandle }:
     });
   }, [theme]);
 
-  // Price format updates when switching symbol
   useEffect(() => {
     seriesRef.current?.applyOptions({
       priceFormat: {
@@ -192,7 +193,6 @@ export function LiveChart({ candles, overlays, decimals, theme, onHoverCandle }:
     });
   }, [decimals]);
 
-  // Update candle series data
   useEffect(() => {
     const series = seriesRef.current;
     if (!series) return;
@@ -219,30 +219,61 @@ export function LiveChart({ candles, overlays, decimals, theme, onHoverCandle }:
     }
   }, [candles]);
 
-  // Apply detector marker overlays
+  // Apply marker & horizontal line overlays (BOS / CHoCH lines!)
   useEffect(() => {
+    const chart = chartRef.current;
     const markersApi = markersRef.current;
-    if (!markersApi) return;
+    if (!chart || !markersApi) return;
+
     const pal = getPalette(theme);
+    const toneColor = (tone: 'bull' | 'bear' | 'warn' | 'info') =>
+      tone === 'bull' ? pal.bull : tone === 'bear' ? pal.bear : tone === 'warn' ? pal.warn : pal.info;
+
+    // Update markers
     const markers: SeriesMarker<Time>[] = overlays
       .filter((o): o is Extract<OverlayPrimitive, { kind: 'marker' }> => o.kind === 'marker')
       .map((m): SeriesMarker<Time> => ({
         time: m.time as UTCTimestamp,
         position: m.position === 'above' ? 'aboveBar' : 'belowBar',
-        color:
-          m.tone === 'bull'
-            ? pal.bull
-            : m.tone === 'bear'
-            ? pal.bear
-            : m.tone === 'warn'
-            ? pal.warn
-            : pal.info,
+        color: toneColor(m.tone),
         shape: m.position === 'above' ? 'arrowDown' : 'arrowUp',
         text: m.label,
       }))
       .sort((a, b) => Number(a.time) - Number(b.time));
 
     markersApi.setMarkers(markers);
+
+    // Clear previous dynamic line series
+    for (const ls of hlineSeriesRef.current) {
+      try {
+        chart.removeSeries(ls);
+      } catch {
+        // already detached
+      }
+    }
+    hlineSeriesRef.current = [];
+
+    // Draw horizontal structural line segments (capped to latest 28 lines for speed)
+    const lines = overlays
+      .filter((o): o is Extract<OverlayPrimitive, { kind: 'hline' }> => o.kind === 'hline')
+      .slice(-28);
+
+    for (const ln of lines) {
+      if (ln.toTime <= ln.fromTime) continue;
+      const ls = chart.addSeries(LineSeries, {
+        color: toneColor(ln.tone),
+        lineWidth: 2,
+        lineStyle: ln.dashed ? LineStyle.Dashed : LineStyle.Solid,
+        lastValueVisible: false,
+        priceLineVisible: false,
+        crosshairMarkerVisible: false,
+      });
+      ls.setData([
+        { time: ln.fromTime as UTCTimestamp, value: ln.price },
+        { time: ln.toTime as UTCTimestamp, value: ln.price },
+      ]);
+      hlineSeriesRef.current.push(ls);
+    }
   }, [overlays, theme]);
 
   return <div ref={containerRef} className="chart-host" aria-label="Interactive candlestick chart" />;

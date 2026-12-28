@@ -52,8 +52,9 @@ export const CHAPTERS: ChapterMeta[] = [
     part: 2,
     title: 'Bullish, Bearish & Sideways Structure',
     subtitle: 'Rule-based HH, HL, LH, LL mapping from trend birth to exhaustion.',
-    status: 'planned',
+    status: 'active',
     topics: ['Higher highs & higher lows', 'No skipping inconvenient bars', 'Trend exhaustion clues'],
+    quizCount: 5,
   },
   {
     id: 'ch05',
@@ -61,9 +62,10 @@ export const CHAPTERS: ChapterMeta[] = [
     part: 2,
     title: 'Break of Structure (BOS)',
     subtitle: 'Trend continuation criteria and the body-close vs. wick-break rule.',
-    status: 'planned',
+    status: 'active',
     detectorId: 'ch05-bos',
     topics: ['Valid BOS criteria', 'Body close vs. wick break', 'Measuring follow-through'],
+    quizCount: 5,
   },
   {
     id: 'ch06',
@@ -71,9 +73,10 @@ export const CHAPTERS: ChapterMeta[] = [
     part: 2,
     title: 'Change of Character (CHoCH / MSS)',
     subtitle: 'Spot the first shift in control and separate it from a deep pullback.',
-    status: 'planned',
+    status: 'active',
     detectorId: 'ch06-choch',
     topics: ['First structural warning', 'CHoCH vs. deep pullback', 'Reversal confirmation expectations'],
+    quizCount: 5,
   },
   {
     id: 'ch07',
@@ -81,8 +84,9 @@ export const CHAPTERS: ChapterMeta[] = [
     part: 2,
     title: 'Internal vs. Swing Structure',
     subtitle: 'Understand fractal trends inside pullbacks without cluttering your chart.',
-    status: 'planned',
+    status: 'active',
     topics: ['Two-layer mapping', 'Why pullback shorts fail', 'Aligning internal & external legs'],
+    quizCount: 5,
   },
   {
     id: 'ch08',
@@ -90,8 +94,10 @@ export const CHAPTERS: ChapterMeta[] = [
     part: 2,
     title: 'Strong vs. Weak Highs & Lows',
     subtitle: 'Identify protected levels that broke structure vs. targeted levels likely to run.',
-    status: 'planned',
+    status: 'active',
     topics: ['Protected levels', 'Weak liquidity targets', 'Reading live control'],
+    drillCount: 3,
+    quizCount: 5,
   },
   // Part III
   {
