@@ -357,7 +357,7 @@ export function SandboxPage({ theme, defaultSymbol, defaultTimeframe, onChangeDe
 
             <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
               {series ? `${visibleCandles.length} / ${series.candles.length} bars` : '—'}
-              {enabledDetectors['ch01-rejection-wicks'] && ` · ${activeWickCount} flagged`}
+              {overlays.length > 0 && ` · ${activeWickCount} markers`}
             </div>
           </div>
         </div>

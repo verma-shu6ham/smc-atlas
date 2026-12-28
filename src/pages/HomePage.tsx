@@ -4,33 +4,41 @@ import type { AppState } from '../types/curriculum';
 
 interface Props {
   state: AppState;
-  onNavigate: (view: 'home' | 'ch01' | 'sandbox' | 'roadmap') => void;
+  onNavigate: (view: 'home' | 'ch01' | 'ch02' | 'ch03' | 'sandbox' | 'roadmap') => void;
 }
 
 export function HomePage({ state, onNavigate }: Props) {
   const activeCount = CHAPTERS.filter((c) => c.status === 'active').length;
   const completedCount = Object.values(state.progress).filter((p) => p.completed).length;
-  const ch01Progress = state.progress['ch01'];
+  const nextChapter =
+    !state.progress['ch01']?.completed
+      ? { id: 'ch01' as const, label: 'Start Chapter 1' }
+      : !state.progress['ch02']?.completed
+      ? { id: 'ch02' as const, label: 'Continue: Chapter 2' }
+      : !state.progress['ch03']?.completed
+      ? { id: 'ch03' as const, label: 'Continue: Chapter 3' }
+      : { id: 'ch03' as const, label: 'Review Part I' };
+  const part1Done = ['ch01', 'ch02', 'ch03'].filter((id) => state.progress[id]?.completed).length;
 
   return (
     <div>
       {/* Editorial Hero */}
       <section className="hero">
         <div>
-          <div className="hero-eyebrow">Visual Price Action Workbook · v0.1</div>
+          <div className="hero-eyebrow">Visual Price Action Workbook · v0.2</div>
           <h1>Learn Smart Money Concepts by seeing, not memorizing.</h1>
           <p className="hero-copy">
-            One slow chapter at a time. Explore interactive candle labs, test your eye with click-on-chart drills, and stack live chapter detectors directly onto BTC, Gold, EUR/USD, and NIFTY 50 charts.
+            One slow chapter at a time. Explore interactive candle & order-book labs, test your eye with click-on-chart drills, and stack live chapter detectors directly onto BTC, Gold, EUR/USD, and NIFTY 50 charts.
           </p>
           <div className="hero-actions">
             <button
               id="hero-open-ch01"
               type="button"
               className="btn btn-primary"
-              onClick={() => onNavigate('ch01')}
+              onClick={() => onNavigate(nextChapter.id)}
             >
               <BookOpen size={15} />
-              {ch01Progress?.completed ? 'Review Chapter 1' : 'Start Chapter 1'}
+              {nextChapter.label}
               <ArrowRight size={14} />
             </button>
             <button
@@ -98,17 +106,13 @@ export function HomePage({ state, onNavigate }: Props) {
         <div className="metric-cell">
           <div className="metric-label">Book Progress</div>
           <div className="metric-value mono">{completedCount} / {CHAPTERS.length}</div>
-          <div className="metric-note">{activeCount} interactive chapter live now</div>
+          <div className="metric-note">{activeCount} interactive chapters live now</div>
         </div>
         <div className="metric-cell">
-          <div className="metric-label">Chapter 1 Checkpoint</div>
-          <div className="metric-value mono">
-            {ch01Progress?.bestQuizScore !== null && ch01Progress?.bestQuizScore !== undefined
-              ? `${ch01Progress.bestQuizScore} / ${ch01Progress.quizTotal}`
-              : '—'}
-          </div>
+          <div className="metric-label">Part I · Foundations</div>
+          <div className="metric-value mono">{part1Done} / 3</div>
           <div className="metric-note">
-            {ch01Progress?.completed ? 'Passed & saved offline' : 'Complete the quiz to mark done'}
+            {part1Done === 3 ? 'All foundations complete!' : 'Ch. 1, 2 & 3 unlocked & ready'}
           </div>
         </div>
         <div className="metric-cell">

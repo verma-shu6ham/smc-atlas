@@ -29,8 +29,9 @@ export const CHAPTERS: ChapterMeta[] = [
     part: 1,
     title: 'How Markets Actually Execute Orders',
     subtitle: 'Market, limit & stop orders, spread, slippage, and what a triggered stop-loss becomes.',
-    status: 'planned',
+    status: 'active',
     topics: ['Buyers vs. sellers matching', 'Market / Limit / Stop order flow', 'Spread & slippage', 'Smart Money reality check'],
+    quizCount: 5,
   },
   {
     id: 'ch03',
@@ -38,9 +39,11 @@ export const CHAPTERS: ChapterMeta[] = [
     part: 1,
     title: 'Swings, Impulses, Pullbacks & Phases',
     subtitle: 'Objective 3-candle/fractal swing rules and separating impulse legs from pullbacks.',
-    status: 'planned',
+    status: 'active',
     detectorId: 'ch03-swings',
     topics: ['Fractal swing highs & lows', 'Impulse vs. pullback speed', 'Trending, ranging & choppy markets'],
+    drillCount: 2,
+    quizCount: 5,
   },
   // Part II
   {
