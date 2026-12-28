@@ -22,6 +22,8 @@ interface Props {
   onPlaceTrade: (trade: PaperTrade) => void;
   onCloseManual: () => void;
   onLogPass: (setupTag: string, note: string) => void;
+  regimeLabel?: string;
+  sessionLabel?: string;
 }
 
 export function ReplayTradePanel({
@@ -34,6 +36,8 @@ export function ReplayTradePanel({
   onPlaceTrade,
   onCloseManual,
   onLogPass,
+  regimeLabel,
+  sessionLabel,
 }: Props) {
   const [direction, setDirection] = useState<'long' | 'short'>('long');
   const [setupTag, setSetupTag] = useState(SETUP_TAGS[0]);
@@ -89,6 +93,8 @@ export function ReplayTradePanel({
       feeBps,
       outcome: 'open',
       rMultiple: 0,
+      regime: regimeLabel,
+      session: sessionLabel,
       note: note.trim() || undefined,
       createdAt: new Date().toISOString(),
     };

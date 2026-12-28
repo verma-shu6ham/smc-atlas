@@ -184,6 +184,12 @@ export function RoadmapPage({ state, onOpenChapter, onDeleteBookmark, onDeleteTr
                       <span className="mono" style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
                         {tr.symbol} ({tr.timeframe.toUpperCase()}) · {tr.setupTag}
                       </span>
+                      {tr.regime && (
+                        <span className="pill" style={{ fontSize: 10.5, padding: '1px 7px' }}>{tr.regime}</span>
+                      )}
+                      {tr.session && (
+                        <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>{tr.session}</span>
+                      )}
                       {tr.feeBps > 0 && (
                         <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                           {tr.feeBps} bps fees

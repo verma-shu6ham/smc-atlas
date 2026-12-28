@@ -15,7 +15,9 @@ import { LiveChart } from '../components/chart/LiveChart';
 import { ReplayTradePanel } from '../components/chart/ReplayTradePanel';
 import { DETECTOR_REGISTRY } from '../detectors/registry';
 import { analyzeCandle, formatPrice } from '../lib/candleMath';
-import { availableTimeframesFor, loadMarketSeries, SYMBOLS } from '../lib/marketApi';
+import { availableTimeframesFor, HISTORY_DEPTH_OPTIONS, loadMarketSeries, SYMBOLS, type HistoryDepth } from '../lib/marketApi';
+import { classifyRegime, findRegimeWindowStart, type MarketRegimeLabel } from '../lib/marketRegime';
+import { computeSessionBands, formatBarTimestamp, getActiveSessionTag, type DisplayTZ, type SessionMode } from '../lib/sessions';
 import type { ChartBookmark, PaperTrade } from '../types/curriculum';
 import type { MarketSeries, OHLCV, Timeframe } from '../types/market';
 import type { OverlayPrimitive } from '../types/detector';
@@ -39,9 +41,13 @@ export function SandboxPage({
 }: Props) {
   const [symbol, setSymbol] = useState(defaultSymbol);
   const [timeframe, setTimeframe] = useState<Timeframe>(defaultTimeframe);
+  const [historyDepth, setHistoryDepth] = useState<HistoryDepth>(240);
+  const [sessionMode, setSessionMode] = useState<SessionMode>('off');
+  const [displayTZ, setDisplayTZ] = useState<DisplayTZ>('IST');
   const [series, setSeries] = useState<MarketSeries | null>(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadProgress, setLoadProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
 
@@ -68,17 +74,20 @@ export function SandboxPage({
   const meta = SYMBOLS.find((s) => s.id === symbol) ?? SYMBOLS[0];
   const allowedTfs = availableTimeframesFor(symbol);
 
-  const fetchData = useCallback(async (sym: string, tf: Timeframe, force = false) => {
+  const fetchData = useCallback(async (sym: string, tf: Timeframe, depth: HistoryDepth, force = false) => {
     setLoading(true);
+    setLoadProgress(null);
     setError(null);
     setWarning(null);
     setPlaying(false);
     setOpenTrade(null);
     setLastClosedTrade(null);
     try {
-      const res = await loadMarketSeries(sym, tf, force);
+      const res = await loadMarketSeries(sym, tf, force, depth, (loaded, target) => {
+        setLoadProgress(`Fetching Coinbase history: ${loaded} / ${target} bars…`);
+      });
       setSeries(res.series);
-      if (force) setRefreshNonce((n) => n + 1);
+      setRefreshNonce((n) => n + 1);
       if (res.warning) setWarning(res.warning);
       setReplayOn(false);
       setReplayCount(res.series.candles.length);
@@ -87,6 +96,7 @@ export function SandboxPage({
       setError(err instanceof Error ? err.message : 'Unable to load chart data.');
     } finally {
       setLoading(false);
+      setLoadProgress(null);
     }
   }, []);
 
@@ -96,10 +106,10 @@ export function SandboxPage({
       setTimeframe(nextTf);
       return;
     }
-    void fetchData(symbol, timeframe);
+    void fetchData(symbol, timeframe, meta.feed === 'coinbase' ? historyDepth : 240);
     onChangeDefaults(symbol, timeframe);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symbol, timeframe]);
+  }, [symbol, timeframe, historyDepth]);
 
   useEffect(() => {
     if (!playing || !replayOn || !series) return;
@@ -219,6 +229,12 @@ export function SandboxPage({
 
   const activeBar = hovered ?? latestBar;
   const anatomy = activeBar ? analyzeCandle(activeBar) : null;
+  const regimeInfo = useMemo(() => classifyRegime(visibleCandles), [visibleCandles]);
+  const sessionBands = useMemo(
+    () => computeSessionBands(visibleCandles, timeframe, sessionMode),
+    [visibleCandles, timeframe, sessionMode]
+  );
+  const activeSessionTag = latestBar ? getActiveSessionTag(latestBar.time) : 'Off-Killzone';
 
   const toggleReplay = () => {
     if (!series) return;
@@ -233,6 +249,16 @@ export function SandboxPage({
       setPlaying(false);
       setReplayCount(series.candles.length);
     }
+  };
+
+  const jumpToRegime = (target: MarketRegimeLabel | 'random') => {
+    if (!series) return;
+    setPlaying(false);
+    setOpenTrade(null);
+    setLastClosedTrade(null);
+    const nextEnd = findRegimeWindowStart(series.candles, target, 60, 40);
+    setReplayOn(true);
+    setReplayCount(nextEnd);
   };
 
   const handleCloseManual = () => {
@@ -269,6 +295,8 @@ export function SandboxPage({
       feeBps: 0,
       outcome: 'pass',
       rMultiple: 0,
+      regime: regimeInfo.label,
+      session: activeSessionTag,
       note: passNote || 'Passed on unclear/choppy price action.',
       createdAt: new Date().toISOString(),
     };
@@ -308,7 +336,15 @@ export function SandboxPage({
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {series && (
+            <span
+              className={`pill ${regimeInfo.tone === 'bull' ? 'pill-live' : regimeInfo.tone === 'bear' ? 'pill-bear' : regimeInfo.tone === 'warn' ? 'pill-warn' : ''}`}
+              title={`${regimeInfo.summary} (ER ${regimeInfo.efficiencyRatio}, ATR ${regimeInfo.atrPct}%)`}
+            >
+              {regimeInfo.label} · ER {regimeInfo.efficiencyRatio}
+            </span>
+          )}
           {series?.freshness === 'live' ? (
             <span className="pill pill-live"><span className="dot" /> LIVE · Coinbase</span>
           ) : series?.freshness === 'cached' ? (
@@ -316,7 +352,7 @@ export function SandboxPage({
           ) : (
             <span className="pill" title={meta.note}>SNAPSHOT</span>
           )}
-          <button type="button" className="btn btn-sm" onClick={() => void fetchData(symbol, timeframe, true)} disabled={loading}>
+          <button type="button" className="btn btn-sm" onClick={() => void fetchData(symbol, timeframe, meta.feed === 'coinbase' ? historyDepth : 240, true)} disabled={loading}>
             <RefreshCw size={13} /> Refresh
           </button>
         </div>
@@ -339,6 +375,29 @@ export function SandboxPage({
                 </button>
               ))}
             </div>
+            {meta.feed === 'coinbase' && (
+              <div className="segmented" role="group" aria-label="Coinbase history depth" title="Paginate real historical bars from Coinbase">
+                {HISTORY_DEPTH_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`seg-btn mono ${historyDepth === opt.value ? 'active' : ''}`}
+                    onClick={() => setHistoryDepth(opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="segmented" role="group" aria-label="Session shading">
+              <button type="button" className={`seg-btn ${sessionMode === 'off' ? 'active' : ''}`} onClick={() => setSessionMode('off')}>No Sess</button>
+              <button type="button" className={`seg-btn ${sessionMode === 'global' ? 'active' : ''}`} onClick={() => setSessionMode('global')} title="Asia (05:30–12:30 IST), London (12:30–15:30 IST), NY (17:30–21:30 IST)">LDN/NY</button>
+              <button type="button" className={`seg-btn ${sessionMode === 'nse' ? 'active' : ''}`} onClick={() => setSessionMode('nse')} title="NSE Cash Market (09:15–15:30 IST, Mon–Fri)">NSE IST</button>
+            </div>
+            <div className="segmented" role="group" aria-label="Clock timezone">
+              <button type="button" className={`seg-btn mono ${displayTZ === 'IST' ? 'active' : ''}`} onClick={() => setDisplayTZ('IST')}>IST</button>
+              <button type="button" className={`seg-btn mono ${displayTZ === 'UTC' ? 'active' : ''}`} onClick={() => setDisplayTZ('UTC')}>UTC</button>
+            </div>
           </div>
 
           {warning && (
@@ -358,6 +417,7 @@ export function SandboxPage({
             {activeBar && anatomy ? (
               <>
                 <div className="ohlc-values">
+                  <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>{formatBarTimestamp(activeBar.time, displayTZ)}</span>
                   <span><strong>O</strong>{formatPrice(activeBar.open, meta.decimals)}</span>
                   <span><strong>H</strong>{formatPrice(activeBar.high, meta.decimals)}</span>
                   <span><strong>L</strong>{formatPrice(activeBar.low, meta.decimals)}</span>
@@ -383,12 +443,13 @@ export function SandboxPage({
                 <button type="button" className="btn btn-sm" onClick={() => setSymbol('NIFTY50')}>Switch to Offline Snapshot</button>
               </div>
             ) : loading && !series ? (
-              <div className="empty-state" style={{ padding: '120px 20px' }}>Loading {meta.label} candles…</div>
+              <div className="empty-state" style={{ padding: '120px 20px' }}>{loadProgress ?? `Loading ${meta.label} candles…`}</div>
             ) : (
               <LiveChart
-                seriesKey={`${symbol}:${timeframe}:${refreshNonce}`}
+                seriesKey={`${symbol}:${timeframe}:${historyDepth}:${refreshNonce}`}
                 candles={visibleCandles}
                 overlays={overlays}
+                sessionBands={sessionBands}
                 decimals={meta.decimals}
                 theme={theme}
                 onHoverCandle={setHovered}
@@ -433,12 +494,19 @@ export function SandboxPage({
                   >
                     <RotateCcw size={13} />
                   </button>
+                  <div className="segmented" style={{ marginLeft: 4 }} role="group" aria-label="Jump to market regime">
+                    <button type="button" className="seg-btn" style={{ fontSize: 11 }} onClick={() => jumpToRegime('random')}>Rnd</button>
+                    <button type="button" className="seg-btn" style={{ fontSize: 11 }} onClick={() => jumpToRegime('Choppy Range')}>Chop</button>
+                    <button type="button" className="seg-btn" style={{ fontSize: 11 }} onClick={() => jumpToRegime('High-Vol Whip')}>Whip</button>
+                    <button type="button" className="seg-btn" style={{ fontSize: 11 }} onClick={() => jumpToRegime('Clean Trend')}>Trend</button>
+                  </div>
                 </>
               )}
             </div>
 
             <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
               {series ? `${visibleCandles.length} / ${series.candles.length} bars` : '—'}
+              {loadProgress ? ` · ${loadProgress}` : ''}
               {detectorOverlayCount > 0 && ` · ${detectorOverlayCount} overlays`}
             </div>
           </div>
@@ -454,6 +522,8 @@ export function SandboxPage({
               currentBar={latestBar}
               openTrade={openTrade}
               lastClosedTrade={lastClosedTrade}
+              regimeLabel={regimeInfo.label}
+              sessionLabel={activeSessionTag}
               onPlaceTrade={(t) => {
                 setLastClosedTrade(null);
                 setOpenTrade(t);

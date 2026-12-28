@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
   Activity,
+  BarChart3,
   BookOpen,
+  Calculator,
   CandlestickChart,
   Compass,
   Download,
@@ -32,6 +34,8 @@ import { Chapter09Page } from './chapters/ch09-liquidity/Chapter09Page';
 import { Chapter10Page } from './chapters/ch10-pools/Chapter10Page';
 import { Chapter11Page } from './chapters/ch11-inducement/Chapter11Page';
 import { Chapter12Page } from './chapters/ch12-sweeps/Chapter12Page';
+import { Chapter24Page } from './chapters/ch24-risk/Chapter24Page';
+import { Chapter25Page } from './chapters/ch25-backtest/Chapter25Page';
 import { BackupModal } from './components/BackupModal';
 import { loadAppState, saveAppState } from './lib/storage';
 import { HomePage } from './pages/HomePage';
@@ -44,7 +48,8 @@ type View = 'home' | 'chapter' | 'sandbox' | 'roadmap';
 export type ActiveChapterId =
   | 'ch01' | 'ch02' | 'ch03'
   | 'ch04' | 'ch05' | 'ch06' | 'ch07' | 'ch08'
-  | 'ch09' | 'ch10' | 'ch11' | 'ch12';
+  | 'ch09' | 'ch10' | 'ch11' | 'ch12'
+  | 'ch24' | 'ch25';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -84,7 +89,12 @@ const PART3_NAV: { id: ActiveChapterId; label: string; icon: typeof BookOpen }[]
   { id: 'ch12', label: 'Ch. 12 · Sweeps', icon: Flame },
 ];
 
-const VALID_IDS = new Set<string>([...PART1_NAV, ...PART2_NAV, ...PART3_NAV].map((c) => c.id));
+const PART6_NAV: { id: ActiveChapterId; label: string; icon: typeof BookOpen }[] = [
+  { id: 'ch24', label: 'Ch. 24 · Risk', icon: Calculator },
+  { id: 'ch25', label: 'Ch. 25 · Stats', icon: BarChart3 },
+];
+
+const VALID_IDS = new Set<string>([...PART1_NAV, ...PART2_NAV, ...PART3_NAV, ...PART6_NAV].map((c) => c.id));
 
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadAppState());
@@ -181,7 +191,8 @@ export default function App() {
   const completedCount = Object.values(state.progress).filter((p) => p.completed).length;
   const pct = Math.round((completedCount / CHAPTERS.length) * 100);
   const chNum = Number(activeChapter.slice(2));
-  const partLabel = chNum <= 3 ? 'Part I' : chNum <= 8 ? 'Part II' : 'Part III';
+  const partLabel =
+    chNum <= 3 ? 'Part I' : chNum <= 8 ? 'Part II' : chNum <= 12 ? 'Part III' : 'Part VI';
 
   const crumbLabel =
     view === 'home'
@@ -249,6 +260,19 @@ export default function App() {
 
           <div className="nav-section-label" style={{ marginTop: 10 }}>Part III · Liquidity</div>
           {PART3_NAV.map((ch) => {
+            const Icon = ch.icon;
+            const isActive = view === 'chapter' && activeChapter === ch.id;
+            const isDone = Boolean(state.progress[ch.id]?.completed);
+            return (
+              <button key={ch.id} type="button" className={`nav-item ${isActive ? 'active' : ''}`} onClick={() => openChapter(ch.id)}>
+                <span className="nav-item-left"><Icon size={15} /><span>{ch.label}</span></span>
+                <span className={`nav-badge ${isDone ? 'done' : ''}`}>{isDone ? 'Done' : 'Open'}</span>
+              </button>
+            );
+          })}
+
+          <div className="nav-section-label" style={{ marginTop: 10 }}>Part VI · Risk &amp; Data</div>
+          {PART6_NAV.map((ch) => {
             const Icon = ch.icon;
             const isActive = view === 'chapter' && activeChapter === ch.id;
             const isDone = Boolean(state.progress[ch.id]?.completed);
@@ -345,6 +369,12 @@ export default function App() {
           )}
           {view === 'chapter' && activeChapter === 'ch12' && (
             <Chapter12Page progress={state.progress['ch12']} onSaveProgress={saveChapterProgress('ch12')} onOpenSandbox={() => setView('sandbox')} />
+          )}
+          {view === 'chapter' && activeChapter === 'ch24' && (
+            <Chapter24Page progress={state.progress['ch24']} onSaveProgress={saveChapterProgress('ch24')} onNextChapter={() => openChapter('ch25')} />
+          )}
+          {view === 'chapter' && activeChapter === 'ch25' && (
+            <Chapter25Page trades={state.trades ?? []} progress={state.progress['ch25']} onSaveProgress={saveChapterProgress('ch25')} onOpenSandbox={() => setView('sandbox')} />
           )}
           {view === 'sandbox' && (
             <SandboxPage

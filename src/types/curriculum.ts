@@ -62,6 +62,8 @@ export interface PaperTrade {
   feeBps: number; // round-trip spread + fees in basis points
   outcome: 'open' | 'win' | 'loss' | 'breakeven' | 'pass';
   rMultiple: number; // net R after feeBps
+  regime?: string; // e.g., 'Clean Trend', 'Choppy Range', 'High-Vol Whip'
+  session?: string; // e.g., 'Asia', 'London KZ', 'NY KZ', 'NSE Cash'
   note?: string;
   createdAt: string;
 }

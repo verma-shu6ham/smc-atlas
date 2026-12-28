@@ -15,14 +15,24 @@ import {
 } from 'lightweight-charts';
 import type { OHLCV } from '../../types/market';
 import type { OverlayPrimitive, OverlayTone } from '../../types/detector';
+import type { SessionBand } from '../../lib/sessions';
 
 interface Props {
   seriesKey: string;
   candles: OHLCV[];
   overlays: OverlayPrimitive[];
+  sessionBands?: SessionBand[];
   decimals: number;
   theme: 'dark' | 'light';
   onHoverCandle?: (candle: OHLCV | null) => void;
+}
+
+interface ScreenSessionBand {
+  id: string;
+  x: number;
+  w: number;
+  label: string;
+  kind: SessionBand['kind'];
 }
 
 interface ScreenZone {
@@ -79,7 +89,7 @@ function getPalette(theme: 'dark' | 'light') {
   };
 }
 
-export function LiveChart({ seriesKey, candles, overlays, decimals, theme, onHoverCandle }: Props) {
+export function LiveChart({ seriesKey, candles, overlays, sessionBands = [], decimals, theme, onHoverCandle }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<'Candlestick', Time> | null>(null);
@@ -87,17 +97,20 @@ export function LiveChart({ seriesKey, candles, overlays, decimals, theme, onHov
   const hlineSeriesRef = useRef<ISeriesApi<'Line', Time>[]>([]);
   const candleMapRef = useRef<Map<number, OHLCV>>(new Map());
   const overlaysRef = useRef<OverlayPrimitive[]>(overlays);
+  const sessionBandsRef = useRef<SessionBand[]>(sessionBands);
   const candlesRef = useRef<OHLCV[]>(candles);
   const hoverCbRef = useRef(onHoverCandle);
   const lastFittedKeyRef = useRef<string>('');
   const rafRef = useRef<number>(0);
 
   const [svgSize, setSvgSize] = useState({ w: 0, h: 0 });
+  const [screenSessions, setScreenSessions] = useState<ScreenSessionBand[]>([]);
   const [screenZones, setScreenZones] = useState<ScreenZone[]>([]);
   const [screenLabels, setScreenLabels] = useState<ScreenLineLabel[]>([]);
 
   hoverCbRef.current = onHoverCandle;
   overlaysRef.current = overlays;
+  sessionBandsRef.current = sessionBands;
   candlesRef.current = candles;
 
   // Sync SVG overlay coordinates (zones + crisp hline labels) with chart pan/zoom
@@ -127,6 +140,21 @@ export function LiveChart({ seriesKey, candles, overlays, decimals, theme, onHov
 
     const nextZones: ScreenZone[] = [];
     const nextLabels: ScreenLineLabel[] = [];
+    const nextSessions: ScreenSessionBand[] = [];
+
+    for (const b of sessionBandsRef.current) {
+      const x1Raw = ts.timeToCoordinate(b.fromTime as UTCTimestamp);
+      const x2Raw = ts.timeToCoordinate(b.toTime as UTCTimestamp);
+      if (x1Raw === null && x2Raw === null) {
+        if (b.toTime < firstTime || b.fromTime > lastTime) continue;
+      }
+      const x1 = x1Raw !== null ? Math.max(0, Math.min(plotRight, x1Raw)) : b.fromTime <= firstTime ? 0 : plotRight;
+      const x2 = x2Raw !== null ? Math.max(0, Math.min(plotRight, x2Raw)) : b.toTime >= lastTime ? plotRight : 0;
+      const left = Math.min(x1, x2);
+      const right = Math.max(x1, x2);
+      if (right - left < 3) continue;
+      nextSessions.push({ id: b.id, x: left, w: right - left, label: b.label, kind: b.kind });
+    }
 
     for (const o of overlaysRef.current) {
       if (o.kind === 'zone') {
@@ -161,19 +189,25 @@ export function LiveChart({ seriesKey, candles, overlays, decimals, theme, onHov
         const x2Raw = resolveX(o.toTime, true);
         const py = series.priceToCoordinate(o.price);
         if (x1Raw === null || x2Raw === null || py === null) continue;
-        const midX = (x1Raw + x2Raw) / 2;
-        if (midX < 18 || midX > plotRight - 18 || py < 12 || py > height - 30) continue;
-        nextLabels.push({
-          id: o.id,
-          x: midX,
-          y: py - 5,
-          label: o.label,
-          tone: o.tone,
-        });
+        const clampedMid = Math.max(24, Math.min(plotRight - 28, (x1Raw + x2Raw) / 2));
+        if (py < 12 || py > height - 30) continue;
+        const collides = nextLabels.some(
+          (l) => Math.abs(l.x - clampedMid) < 36 && Math.abs(l.y - (py - 5)) < 14
+        );
+        if (!collides || o.id.startsWith('trade-')) {
+          nextLabels.push({
+            id: o.id,
+            x: clampedMid,
+            y: py - 5,
+            label: o.label,
+            tone: o.tone,
+          });
+        }
       }
     }
 
     setSvgSize((prev) => (prev.w === width && prev.h === height ? prev : { w: width, h: height }));
+    setScreenSessions(nextSessions);
     setScreenZones(nextZones);
     setScreenLabels(nextLabels.slice(-18)); // keep labels clean without crowding
   }, []);
@@ -409,7 +443,7 @@ export function LiveChart({ seriesKey, candles, overlays, decimals, theme, onHov
     }
 
     scheduleSync();
-  }, [overlays, theme, scheduleSync]);
+  }, [overlays, sessionBands, theme, scheduleSync]);
 
   const pal = getPalette(theme);
   const zoneStroke = (tone: OverlayTone) =>
@@ -418,11 +452,20 @@ export function LiveChart({ seriesKey, candles, overlays, decimals, theme, onHov
     tone === 'bull' ? pal.bullFill : tone === 'bear' ? pal.bearFill : tone === 'warn' ? pal.warnFill : pal.infoFill;
   const labelColor = (tone: OverlayTone) =>
     tone === 'bull' ? pal.bull : tone === 'bear' ? pal.bear : tone === 'warn' ? pal.warn : pal.info;
+  const sessionFill = (kind: SessionBand['kind']) => {
+    const a = theme === 'light' ? '0.065' : '0.07';
+    if (kind === 'asia') return `rgba(75, 145, 214, ${a})`;
+    if (kind === 'london') return `rgba(24, 169, 121, ${a})`;
+    if (kind === 'nse') return `rgba(217, 155, 38, ${a})`;
+    return `rgba(224, 82, 82, ${a})`;
+  };
+  const sessionTextColor = (kind: SessionBand['kind']) =>
+    kind === 'asia' ? pal.info : kind === 'london' ? pal.bull : kind === 'nse' ? pal.warn : pal.bear;
 
   return (
     <div className="chart-host-wrap">
       <div ref={containerRef} className="chart-host" aria-label="Interactive candlestick chart" />
-      {svgSize.w > 0 && (screenZones.length > 0 || screenLabels.length > 0) && (
+      {svgSize.w > 0 && (screenSessions.length > 0 || screenZones.length > 0 || screenLabels.length > 0) && (
         <svg
           className="chart-overlay-svg"
           width={svgSize.w}
@@ -430,6 +473,31 @@ export function LiveChart({ seriesKey, candles, overlays, decimals, theme, onHov
           viewBox={`0 0 ${svgSize.w} ${svgSize.h}`}
           aria-hidden="true"
         >
+          {screenSessions.map((sb) => (
+            <g key={sb.id}>
+              <rect
+                x={sb.x}
+                y={0}
+                width={sb.w}
+                height={Math.max(0, svgSize.h - 26)}
+                fill={sessionFill(sb.kind)}
+              />
+              {sb.w >= 26 && (
+                <text
+                  x={sb.x + sb.w / 2}
+                  y={13}
+                  textAnchor="middle"
+                  fill={sessionTextColor(sb.kind)}
+                  fontSize="9"
+                  fontFamily="'JetBrains Mono', monospace"
+                  fontWeight="700"
+                  opacity={0.78}
+                >
+                  {sb.label}
+                </text>
+              )}
+            </g>
+          ))}
           {screenZones.map((z) => (
             <g key={z.id}>
               <rect

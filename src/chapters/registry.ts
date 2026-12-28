@@ -253,8 +253,9 @@ export const CHAPTERS: ChapterMeta[] = [
     part: 6,
     title: 'Risk Management & Psychology',
     subtitle: 'Position sizing math, drawdown caps, expectancy, and conquering FOMO.',
-    status: 'planned',
+    status: 'active',
     topics: ['0.5%–1% fixed risk rule', 'Expectancy vs. win rate', 'Managing tilt & hesitation'],
+    quizCount: 5,
   },
   {
     id: 'ch25',
@@ -262,8 +263,9 @@ export const CHAPTERS: ChapterMeta[] = [
     part: 6,
     title: 'Backtesting, Journaling & Data',
     subtitle: 'Run honest bar-by-bar replay sessions and measure your real edge.',
-    status: 'planned',
+    status: 'active',
     topics: ['No-hindsight replay rules', 'Screenshot journal structure', '50–100 trade sample reviews'],
+    quizCount: 5,
   },
   {
     id: 'ch26',

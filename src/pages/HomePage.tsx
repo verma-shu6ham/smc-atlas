@@ -19,10 +19,10 @@ export function HomePage({ state, onNavigate }: Props) {
       {/* Editorial Hero */}
       <section className="hero">
         <div>
-          <div className="hero-eyebrow">Visual Price Action Workbook · v0.5</div>
+          <div className="hero-eyebrow">Visual Price Action Workbook · v0.6</div>
           <h1>Learn Smart Money Concepts by seeing, not memorizing.</h1>
           <p className="hero-copy">
-            One slow chapter at a time. Read plain-English visual guides, pass realistic quizzes (≥80%), and practice blind Long / Short / Pass decisions with fees & R-multiples logged offline.
+            One slow chapter at a time. Practice on paginated real Coinbase history with IST/UTC sessions, realistic quizzes (≥80%), Blind Replay, Risk Math (Ch. 24), and Honest Backtest Stats (Ch. 25).
           </p>
           <div className="hero-actions">
             <button
@@ -135,7 +135,19 @@ export function HomePage({ state, onNavigate }: Props) {
               key={part.number}
               type="button"
               className="part-tile"
-              onClick={() => onNavigate(part.number === 1 ? 'ch01' : part.number === 2 ? 'ch04' : part.number === 3 ? 'ch09' : 'roadmap')}
+              onClick={() =>
+                onNavigate(
+                  part.number === 1
+                    ? 'ch01'
+                    : part.number === 2
+                    ? 'ch04'
+                    : part.number === 3
+                    ? 'ch09'
+                    : part.number === 6
+                    ? 'ch24'
+                    : 'roadmap'
+                )
+              }
             >
               <div className="part-tile-top">
                 <span>PART {part.roman}</span>
