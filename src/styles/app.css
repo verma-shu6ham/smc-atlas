@@ -5,6 +5,7 @@
 
 .app-shell {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   background: var(--bg);
 }
@@ -20,6 +21,9 @@
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
   overflow-y: auto;
 }
 
@@ -170,13 +174,13 @@
 }
 
 .topbar {
-  height: var(--topbar-h);
+  min-height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px));
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: 30;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
-  padding: 0 24px;
+  padding: env(safe-area-inset-top, 0px) calc(24px + env(safe-area-inset-right, 0px)) 0 calc(24px + env(safe-area-inset-left, 0px));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1110,11 +1114,13 @@
   bottom: 0;
   left: 0;
   right: 0;
-  height: var(--bottomnav-h);
+  height: calc(var(--bottomnav-h) + env(safe-area-inset-bottom, 0px));
   z-index: 30;
   background: var(--surface);
   border-top: 1px solid var(--border);
   padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 
 .bottom-nav-inner {
@@ -1171,11 +1177,11 @@
   }
 
   .topbar {
-    padding: 0 14px;
+    padding: env(safe-area-inset-top, 0px) calc(14px + env(safe-area-inset-right, 0px)) 0 calc(14px + env(safe-area-inset-left, 0px));
   }
 
   .page-container {
-    padding: 18px 14px calc(var(--bottomnav-h) + 28px);
+    padding: 18px calc(14px + env(safe-area-inset-right, 0px)) calc(var(--bottomnav-h) + env(safe-area-inset-bottom, 0px) + 28px) calc(14px + env(safe-area-inset-left, 0px));
   }
 
   .bottom-nav {
