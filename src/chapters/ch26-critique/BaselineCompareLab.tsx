@@ -58,10 +58,16 @@ function resolveTrade(
   for (let j = entryIdx + 1; j < candles.length; j++) {
     const bar = candles[j];
     if (dir === 'long') {
-      if (bar.low <= sl) return { exitIdx: j, r: -1 - feeR, won: false };
+      if (bar.low <= sl) {
+        const fill = bar.open <= sl ? bar.open : sl;
+        return { exitIdx: j, r: (fill - entry) / riskDist - feeR, won: false };
+      }
       if (bar.high >= tp) return { exitIdx: j, r: (tp - entry) / riskDist - feeR, won: true };
     } else {
-      if (bar.high >= sl) return { exitIdx: j, r: -1 - feeR, won: false };
+      if (bar.high >= sl) {
+        const fill = bar.open >= sl ? bar.open : sl;
+        return { exitIdx: j, r: (entry - fill) / riskDist - feeR, won: false };
+      }
       if (bar.low <= tp) return { exitIdx: j, r: (entry - tp) / riskDist - feeR, won: true };
     }
   }
@@ -101,6 +107,7 @@ export function BaselineCompareLab() {
   const [symbol, setSymbol] = useState('BTCUSD');
   const [targetR, setTargetR] = useState(2);
   const [feeBps, setFeeBps] = useState(6);
+  const [matchStopWidth, setMatchStopWidth] = useState(false);
   const [seed, setSeed] = useState(7);
   const [series, setSeries] = useState<MarketSeries | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
@@ -142,8 +149,14 @@ export function BaselineCompareLab() {
       if (idx === undefined || idx < busyUntil || idx >= candles.length - 2) continue;
       const entry = candles[idx].close;
       const dir: 'long' | 'short' = sw.side === 'SSL' ? 'long' : 'short';
-      const pad = calcAtr(candles, idx, 14) * 0.15;
-      const sl = dir === 'long' ? sw.sweepPrice - pad : sw.sweepPrice + pad;
+      const atr = calcAtr(candles, idx, 14);
+      const sl = matchStopWidth
+        ? dir === 'long'
+          ? entry - atr * 1.5
+          : entry + atr * 1.5
+        : dir === 'long'
+        ? sw.sweepPrice - atr * 0.15
+        : sw.sweepPrice + atr * 0.15;
       const risk = Math.abs(entry - sl);
       if (risk <= entry * 0.0008) continue;
       const tp = dir === 'long' ? entry + risk * targetR : entry - risk * targetR;
@@ -195,7 +208,7 @@ export function BaselineCompareLab() {
       summarize('Baseline · 20-Bar Breakout', 'var(--accent)', brkRs),
       summarize('Baseline · Random Coin-Flip', '#4B91D6', rndRs),
     ];
-  }, [series, targetR, feeBps, seed]);
+  }, [series, targetR, feeBps, matchStopWidth, seed]);
 
   // SVG scaling
   const W = 640;
@@ -250,7 +263,7 @@ export function BaselineCompareLab() {
           </div>
         )}
 
-        <div style={{ padding: '12px 16px', display: 'flex', gap: 20, flexWrap: 'wrap', borderBottom: '1px solid var(--border)' }}>
+        <div style={{ padding: '12px 16px', display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'center', borderBottom: '1px solid var(--border)' }}>
           <div className="slider-item" style={{ minWidth: 160 }}>
             <label><span>Target R:R</span><span className="mono" style={{ color: 'var(--accent)', fontWeight: 600 }}>{targetR.toFixed(1)}R</span></label>
             <input type="range" min={1} max={4} step={0.5} value={targetR} onChange={(e) => setTargetR(Number(e.target.value))} />
@@ -259,6 +272,20 @@ export function BaselineCompareLab() {
             <label><span>Round-Trip Fee/Slip</span><span className="mono" style={{ color: 'var(--accent)', fontWeight: 600 }}>{feeBps} bps</span></label>
             <input type="range" min={0} max={25} step={1} value={feeBps} onChange={(e) => setFeeBps(Number(e.target.value))} />
           </div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12, color: 'var(--text-secondary)', cursor: 'pointer' }}>
+            <input
+              id="match-stop-width-cb"
+              type="checkbox"
+              checked={matchStopWidth}
+              onChange={(e) => setMatchStopWidth(e.target.checked)}
+            />
+            <span>Match stop width (1.5× ATR on all 3)</span>
+          </label>
+        </div>
+        <div style={{ padding: '6px 16px', fontSize: 11.5, color: 'var(--text-muted)', borderBottom: '1px solid var(--border)', background: 'var(--surface-elevated)' }}>
+          {matchStopWidth
+            ? 'Stop widths matched at 1.5× ATR across all 3 rules — isolating entry-signal edge from fee drag.'
+            : 'Default mode: SMC uses tight sweep-wick SL (0.15× ATR buffer → heavier fee drag in R) vs. 1.5× ATR on baselines. SL gaps fill at bar open.'}
         </div>
 
         {loading || !results ? (

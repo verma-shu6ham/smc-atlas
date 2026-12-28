@@ -149,7 +149,7 @@ async function fetchCoinbase(
   const granularity =
     tf === '1m' ? 60 : tf === '5m' ? 300 : tf === '15m' ? 900 : tf === '1h' || tf === '4h' ? 3600 : 86400;
 
-  // Coinbase returns up to 300 bars per request; for 4H we aggregate from 1H bars.
+  // Coinbase returns up to 300 bars per request; 4H aggregates 1H bars (8 pages × 290 ≈ ~580 4H bars max).
   const rawTarget = tf === '4h' ? Math.min(limit * 4, 2400) : limit;
   const maxPages = Math.min(8, Math.ceil(rawTarget / 290));
   const merged = new Map<number, OHLCV>();

@@ -284,7 +284,7 @@ export const orderBlockDetector: SmcDetector = {
   id: 'ch15-ob',
   chapter: 15,
   label: 'Order Blocks (OB)',
-  shortHint: 'Last opposing bar before displacement — shows broken xOB zones honestly.',
+  shortHint: 'Raw opposing bar before displacement (no BOS filter) — shows broken xOB zones honestly.',
   available: true,
   paramSchema: [
     { key: 'minRangeRatio', label: 'Displacement Strength', type: 'number', min: 1.2, max: 2.4, step: 0.1, unit: 'x', default: 1.5 },

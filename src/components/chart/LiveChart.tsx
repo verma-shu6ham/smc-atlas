@@ -127,16 +127,25 @@ export function LiveChart({ seriesKey, candles, overlays, sessionBands = [], dec
 
     const plotRight = Math.max(0, width - chart.priceScale('right').width());
     const curCandles = candlesRef.current;
-    const firstTime = curCandles[0]?.time ?? 0;
-    const lastTime = curCandles[curCandles.length - 1]?.time ?? 0;
     const ts = chart.timeScale();
+    const visRange = ts.getVisibleRange();
+    if (!visRange || curCandles.length === 0) {
+      setSvgSize((prev) => (prev.w === width && prev.h === height ? prev : { w: width, h: height }));
+      setScreenSessions([]);
+      setScreenZones([]);
+      setScreenLabels([]);
+      return;
+    }
 
-    const resolveX = (t: number, isEnd: boolean): number | null => {
+    const visFrom = Number(visRange.from);
+    const visTo = Number(visRange.to);
+
+    const resolveX = (t: number): number | null => {
       const c = ts.timeToCoordinate(t as UTCTimestamp);
       if (c !== null) return c;
-      if (t <= firstTime) return 0;
-      if (t >= lastTime) return plotRight;
-      return isEnd ? plotRight : 0;
+      if (t <= visFrom) return 0;
+      if (t >= visTo) return plotRight;
+      return null;
     };
 
     const nextZones: ScreenZone[] = [];
@@ -144,13 +153,11 @@ export function LiveChart({ seriesKey, candles, overlays, sessionBands = [], dec
     const nextSessions: ScreenSessionBand[] = [];
 
     for (const b of sessionBandsRef.current) {
+      if (b.toTime < visFrom || b.fromTime > visTo) continue;
       const x1Raw = ts.timeToCoordinate(b.fromTime as UTCTimestamp);
       const x2Raw = ts.timeToCoordinate(b.toTime as UTCTimestamp);
-      if (x1Raw === null && x2Raw === null) {
-        if (b.toTime < firstTime || b.fromTime > lastTime) continue;
-      }
-      const x1 = x1Raw !== null ? Math.max(0, Math.min(plotRight, x1Raw)) : b.fromTime <= firstTime ? 0 : plotRight;
-      const x2 = x2Raw !== null ? Math.max(0, Math.min(plotRight, x2Raw)) : b.toTime >= lastTime ? plotRight : 0;
+      const x1 = x1Raw !== null ? Math.max(0, Math.min(plotRight, x1Raw)) : b.fromTime <= visFrom ? 0 : plotRight;
+      const x2 = x2Raw !== null ? Math.max(0, Math.min(plotRight, x2Raw)) : b.toTime >= visTo ? plotRight : 0;
       const left = Math.min(x1, x2);
       const right = Math.max(x1, x2);
       if (right - left < 3) continue;
@@ -159,8 +166,9 @@ export function LiveChart({ seriesKey, candles, overlays, sessionBands = [], dec
 
     for (const o of overlaysRef.current) {
       if (o.kind === 'zone') {
-        const x1Raw = resolveX(o.fromTime, false);
-        const x2Raw = resolveX(o.toTime, true);
+        if (o.toTime < visFrom || o.fromTime > visTo) continue;
+        const x1Raw = resolveX(o.fromTime);
+        const x2Raw = resolveX(o.toTime);
         const yTop = series.priceToCoordinate(o.top);
         const yBot = series.priceToCoordinate(o.bottom);
         if (x1Raw === null || x2Raw === null || yTop === null || yBot === null) continue;
@@ -186,8 +194,9 @@ export function LiveChart({ seriesKey, candles, overlays, sessionBands = [], dec
           midY,
         });
       } else if (o.kind === 'hline' && o.label) {
-        const x1Raw = resolveX(o.fromTime, false);
-        const x2Raw = resolveX(o.toTime, true);
+        if (o.toTime < visFrom || o.fromTime > visTo) continue;
+        const x1Raw = resolveX(o.fromTime);
+        const x2Raw = resolveX(o.toTime);
         const py = series.priceToCoordinate(o.price);
         if (x1Raw === null || x2Raw === null || py === null) continue;
         const clampedMid = Math.max(24, Math.min(plotRight - 28, (x1Raw + x2Raw) / 2));

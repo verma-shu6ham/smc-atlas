@@ -150,7 +150,14 @@ export function SandboxPage({
     let closed: PaperTrade | null = null;
     if (openTrade.direction === 'long') {
       if (latestBar.low <= sl) {
-        closed = { ...openTrade, outcome: 'loss', exitTime: latestBar.time, exitPrice: sl, rMultiple: -1 - feeR };
+        const fill = latestBar.open <= sl ? latestBar.open : sl;
+        closed = {
+          ...openTrade,
+          outcome: 'loss',
+          exitTime: latestBar.time,
+          exitPrice: fill,
+          rMultiple: (fill - openTrade.entryPrice) / riskDist - feeR,
+        };
       } else if (latestBar.high >= tp) {
         closed = {
           ...openTrade,
@@ -162,7 +169,14 @@ export function SandboxPage({
       }
     } else if (openTrade.direction === 'short') {
       if (latestBar.high >= sl) {
-        closed = { ...openTrade, outcome: 'loss', exitTime: latestBar.time, exitPrice: sl, rMultiple: -1 - feeR };
+        const fill = latestBar.open >= sl ? latestBar.open : sl;
+        closed = {
+          ...openTrade,
+          outcome: 'loss',
+          exitTime: latestBar.time,
+          exitPrice: fill,
+          rMultiple: (openTrade.entryPrice - fill) / riskDist - feeR,
+        };
       } else if (latestBar.low <= tp) {
         closed = {
           ...openTrade,
@@ -511,7 +525,15 @@ export function SandboxPage({
 
               {replayOn && series && (
                 <>
-                  <button type="button" className="btn btn-sm btn-icon" disabled={replayCount <= 20} onClick={() => setReplayCount((n) => Math.max(20, n - 1))} title="Previous candle" aria-label="Previous candle">
+                  <button
+                    id="replay-prev-btn"
+                    type="button"
+                    className="btn btn-sm btn-icon"
+                    disabled={replayCount <= 20 || openTrade !== null}
+                    onClick={() => setReplayCount((n) => Math.max(20, n - 1))}
+                    title={openTrade ? 'Close active trade before rewinding' : 'Previous candle'}
+                    aria-label="Previous candle"
+                  >
                     <ChevronLeft size={15} />
                   </button>
                   <button type="button" className="btn btn-sm btn-icon" onClick={() => setPlaying((p) => !p)} title={playing ? 'Pause replay' : 'Play replay'} aria-label={playing ? 'Pause replay' : 'Play replay'}>
@@ -523,22 +545,23 @@ export function SandboxPage({
                   <button
                     type="button"
                     className="btn btn-sm btn-ghost"
+                    disabled={openTrade !== null}
                     onClick={() => {
                       setPlaying(false);
                       setOpenTrade(null);
                       setLastClosedTrade(null);
                       setReplayCount(Math.max(25, series.candles.length - 40));
                     }}
-                    title="Restart replay"
+                    title={openTrade ? 'Close active trade before restarting' : 'Restart replay'}
                     aria-label="Restart replay"
                   >
                     <RotateCcw size={13} />
                   </button>
-                  <div className="segmented" style={{ marginLeft: 4 }} role="group" aria-label="Jump to market regime">
-                    <button type="button" className="seg-btn" style={{ fontSize: 11 }} onClick={() => jumpToRegime('random')}>Rnd</button>
-                    <button type="button" className="seg-btn" style={{ fontSize: 11 }} onClick={() => jumpToRegime('Choppy Range')}>Chop</button>
-                    <button type="button" className="seg-btn" style={{ fontSize: 11 }} onClick={() => jumpToRegime('High-Vol Whip')}>Whip</button>
-                    <button type="button" className="seg-btn" style={{ fontSize: 11 }} onClick={() => jumpToRegime('Clean Trend')}>Trend</button>
+                  <div className="segmented" style={{ marginLeft: 4, opacity: openTrade ? 0.45 : 1 }} role="group" aria-label="Jump to market regime">
+                    <button type="button" className="seg-btn" style={{ fontSize: 11 }} disabled={openTrade !== null} onClick={() => jumpToRegime('random')}>Rnd</button>
+                    <button type="button" className="seg-btn" style={{ fontSize: 11 }} disabled={openTrade !== null} onClick={() => jumpToRegime('Choppy Range')}>Chop</button>
+                    <button type="button" className="seg-btn" style={{ fontSize: 11 }} disabled={openTrade !== null} onClick={() => jumpToRegime('High-Vol Whip')}>Whip</button>
+                    <button type="button" className="seg-btn" style={{ fontSize: 11 }} disabled={openTrade !== null} onClick={() => jumpToRegime('Clean Trend')}>Trend</button>
                   </div>
                 </>
               )}
