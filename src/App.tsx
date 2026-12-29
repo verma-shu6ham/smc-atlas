@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   BarChart3,
   BookOpen,
   Calculator,
   CandlestickChart,
+  Clock,
   Compass,
   Crosshair,
   Download,
@@ -15,7 +17,9 @@ import {
   Layers,
   Map,
   Moon,
+  Percent,
   RefreshCw,
+  Repeat,
   Scale,
   ScanLine,
   Shield,
@@ -42,7 +46,12 @@ import { Chapter12Page } from './chapters/ch12-sweeps/Chapter12Page';
 import { Chapter13Page } from './chapters/ch13-displacement/Chapter13Page';
 import { Chapter14Page } from './chapters/ch14-fvg/Chapter14Page';
 import { Chapter15Page } from './chapters/ch15-ob/Chapter15Page';
+import { Chapter16Page } from './chapters/ch16-breakers/Chapter16Page';
+import { Chapter17Page } from './chapters/ch17-pd-zones/Chapter17Page';
+import { Chapter18Page } from './chapters/ch18-sessions/Chapter18Page';
+import { Chapter19Page } from './chapters/ch19-news/Chapter19Page';
 import { Chapter20Page } from './chapters/ch20-mtf/Chapter20Page';
+import { Chapter21Page } from './chapters/ch21-amd/Chapter21Page';
 import { Chapter22Page } from './chapters/ch22-entry/Chapter22Page';
 import { Chapter23Page } from './chapters/ch23-execution/Chapter23Page';
 import { Chapter24Page } from './chapters/ch24-risk/Chapter24Page';
@@ -61,8 +70,8 @@ export type ActiveChapterId =
   | 'ch01' | 'ch02' | 'ch03'
   | 'ch04' | 'ch05' | 'ch06' | 'ch07' | 'ch08'
   | 'ch09' | 'ch10' | 'ch11' | 'ch12'
-  | 'ch13' | 'ch14' | 'ch15'
-  | 'ch20'
+  | 'ch13' | 'ch14' | 'ch15' | 'ch16' | 'ch17'
+  | 'ch18' | 'ch19' | 'ch20' | 'ch21'
   | 'ch22' | 'ch23' | 'ch24' | 'ch25' | 'ch26';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -107,10 +116,15 @@ const PART4_NAV: { id: ActiveChapterId; label: string; icon: typeof BookOpen }[]
   { id: 'ch13', label: 'Ch. 13 · Disp.', icon: Zap },
   { id: 'ch14', label: 'Ch. 14 · FVG', icon: ScanLine },
   { id: 'ch15', label: 'Ch. 15 · OB', icon: Layers },
+  { id: 'ch16', label: 'Ch. 16 · Breaker', icon: Repeat },
+  { id: 'ch17', label: 'Ch. 17 · PD/OTE', icon: Percent },
 ];
 
 const PART5_NAV: { id: ActiveChapterId; label: string; icon: typeof BookOpen }[] = [
+  { id: 'ch18', label: 'Ch. 18 · Time', icon: Clock },
+  { id: 'ch19', label: 'Ch. 19 · News', icon: AlertTriangle },
   { id: 'ch20', label: 'Ch. 20 · MTF', icon: Compass },
+  { id: 'ch21', label: 'Ch. 21 · AMD', icon: Layers },
 ];
 
 const PART6_NAV: { id: ActiveChapterId; label: string; icon: typeof BookOpen }[] = [
@@ -442,10 +456,25 @@ export default function App() {
             <Chapter14Page progress={state.progress['ch14']} onSaveProgress={saveChapterProgress('ch14')} onNextChapter={() => openChapter('ch15')} onOpenSandbox={() => setView('sandbox')} />
           )}
           {view === 'chapter' && activeChapter === 'ch15' && (
-            <Chapter15Page progress={state.progress['ch15']} onSaveProgress={saveChapterProgress('ch15')} onNextChapter={() => openChapter('ch20')} onOpenSandbox={() => setView('sandbox')} />
+            <Chapter15Page progress={state.progress['ch15']} onSaveProgress={saveChapterProgress('ch15')} onNextChapter={() => openChapter('ch16')} onOpenSandbox={() => setView('sandbox')} />
+          )}
+          {view === 'chapter' && activeChapter === 'ch16' && (
+            <Chapter16Page progress={state.progress['ch16']} onSaveProgress={saveChapterProgress('ch16')} onNextChapter={() => openChapter('ch17')} onOpenSandbox={() => setView('sandbox')} />
+          )}
+          {view === 'chapter' && activeChapter === 'ch17' && (
+            <Chapter17Page progress={state.progress['ch17']} onSaveProgress={saveChapterProgress('ch17')} onNextChapter={() => openChapter('ch18')} />
+          )}
+          {view === 'chapter' && activeChapter === 'ch18' && (
+            <Chapter18Page progress={state.progress['ch18']} onSaveProgress={saveChapterProgress('ch18')} onNextChapter={() => openChapter('ch19')} onOpenSandbox={() => setView('sandbox')} />
+          )}
+          {view === 'chapter' && activeChapter === 'ch19' && (
+            <Chapter19Page progress={state.progress['ch19']} onSaveProgress={saveChapterProgress('ch19')} onNextChapter={() => openChapter('ch20')} />
           )}
           {view === 'chapter' && activeChapter === 'ch20' && (
-            <Chapter20Page progress={state.progress['ch20']} onSaveProgress={saveChapterProgress('ch20')} onNextChapter={() => openChapter('ch22')} onOpenSandbox={() => setView('sandbox')} />
+            <Chapter20Page progress={state.progress['ch20']} onSaveProgress={saveChapterProgress('ch20')} onNextChapter={() => openChapter('ch21')} onOpenSandbox={() => setView('sandbox')} />
+          )}
+          {view === 'chapter' && activeChapter === 'ch21' && (
+            <Chapter21Page progress={state.progress['ch21']} onSaveProgress={saveChapterProgress('ch21')} onNextChapter={() => openChapter('ch22')} />
           )}
           {view === 'chapter' && activeChapter === 'ch22' && (
             <Chapter22Page progress={state.progress['ch22']} onSaveProgress={saveChapterProgress('ch22')} onNextChapter={() => openChapter('ch23')} />

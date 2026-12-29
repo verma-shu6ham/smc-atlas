@@ -183,8 +183,9 @@ export const CHAPTERS: ChapterMeta[] = [
     part: 4,
     title: 'Breaker & Mitigation Blocks',
     subtitle: 'Read failed zones cleanly when liquidity was swept before structure flipped.',
-    status: 'planned',
+    status: 'active',
     topics: ['Breaker vs. Mitigation anatomy', 'Flipping failed Order Blocks', 'Confluence checks'],
+    quizCount: 5,
   },
   {
     id: 'ch17',
@@ -192,8 +193,9 @@ export const CHAPTERS: ChapterMeta[] = [
     part: 4,
     title: 'Premium, Discount & Equilibrium',
     subtitle: 'Draw the dealing range, respect 50% equilibrium, and map OTE (62%–79%).',
-    status: 'planned',
+    status: 'active',
     topics: ['Dealing range selection', 'Buying discount / selling premium', 'OTE zone & full narrative'],
+    quizCount: 5,
   },
   // Part V
   {
@@ -202,8 +204,9 @@ export const CHAPTERS: ChapterMeta[] = [
     part: 5,
     title: 'Time & Trading Sessions',
     subtitle: 'Asia range, London manipulation, NY continuation, and local index timing.',
-    status: 'planned',
+    status: 'active',
     topics: ['Global session behavior', 'Killzones overview', 'NIFTY opening & closing windows'],
+    quizCount: 5,
   },
   {
     id: 'ch19',
@@ -211,8 +214,9 @@ export const CHAPTERS: ChapterMeta[] = [
     part: 5,
     title: 'Economic News & Volatility Events',
     subtitle: 'Stay protected around CPI, NFP, FOMC, rate decisions, and earnings spikes.',
-    status: 'planned',
+    status: 'active',
     topics: ['Spread expansion hazards', 'Pre-news vs. post-news rules', 'Event calendar workflow'],
+    quizCount: 5,
   },
   {
     id: 'ch20',
@@ -230,8 +234,9 @@ export const CHAPTERS: ChapterMeta[] = [
     part: 5,
     title: 'Power of 3 (AMD)',
     subtitle: 'Accumulation, Manipulation (Judas Swing), and Distribution on daily/session bars.',
-    status: 'planned',
+    status: 'active',
     topics: ['Reading the daily candle live', 'Session Judas swings', 'Weekly AMD profiles'],
+    quizCount: 5,
   },
   // Part VI
   {

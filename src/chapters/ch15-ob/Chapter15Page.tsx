@@ -196,7 +196,7 @@ export function Chapter15Page({ progress, onSaveProgress, onNextChapter, onOpenS
           subtitle="Verify your Order Block validation & honesty rules"
           questions={CH15_QUIZ}
           progress={progress}
-          nextLabel="Continue to Chapter 20 (MTF)"
+          nextLabel="Continue to Chapter 16 (Breakers)"
           onFinish={onSaveProgress}
           onNext={onNextChapter}
         />

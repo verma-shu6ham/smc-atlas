@@ -164,7 +164,7 @@ export function Chapter20Page({ progress, onSaveProgress, onNextChapter, onOpenS
           subtitle="Lock down HTF/LTF conflict discipline"
           questions={CH20_QUIZ}
           progress={progress}
-          nextLabel="Continue to Chapter 22"
+          nextLabel="Continue to Chapter 21 (AMD)"
           onFinish={onSaveProgress}
           onNext={onNextChapter}
         />
