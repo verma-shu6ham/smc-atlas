@@ -20,9 +20,9 @@ export function MythsAndRules() {
 
         <article className="panel panel-pad">
           <span className="pill pill-live" style={{ marginBottom: 10 }}>Key Truth</span>
-          <h3 style={{ fontSize: 14.5, marginBottom: 6 }}>Every Trade Has One Buyer & One Seller</h3>
+          <h3 style={{ fontSize: 14.5, marginBottom: 6 }}>Every Trade Matches Equal Quantity</h3>
           <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
-            Price never moves because “more shares were bought than sold.” It moves because <strong>urgent market orders</strong> eat through passive limit offers faster than new offers replace them.
+            Price never moves because “more shares were bought than sold.” It moves when <strong>urgent takers</strong> lift resting quotes faster than they refill — or when market makers <strong>cancel/replace</strong> quotes.
           </p>
         </article>
       </div>
@@ -30,7 +30,7 @@ export function MythsAndRules() {
       {/* Order Comparison Reference Table */}
       <div className="panel" style={{ overflowX: 'auto' }}>
         <div className="panel-header">
-          <div className="panel-title">Quick Reference: The 3 Order Types</div>
+          <div className="panel-title">Quick Reference: Core Order Types</div>
         </div>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 500 }}>
           <thead>
@@ -38,27 +38,33 @@ export function MythsAndRules() {
               <th style={{ padding: '10px 16px' }}>ORDER TYPE</th>
               <th style={{ padding: '10px 16px' }}>HOW IT EXECUTES</th>
               <th style={{ padding: '10px 16px' }}>LIQUIDITY ROLE</th>
-              <th style={{ padding: '10px 16px' }}>SLIPPAGE RISK</th>
+              <th style={{ padding: '10px 16px' }}>SLIPPAGE / FILL RISK</th>
             </tr>
           </thead>
           <tbody>
             <tr style={{ borderBottom: '1px solid var(--border)' }}>
               <td style={{ padding: '12px 16px', fontWeight: 600 }}>Market Order</td>
-              <td style={{ padding: '12px 16px', color: 'var(--text-secondary)' }}>Fills immediately at best available price</td>
+              <td style={{ padding: '12px 16px', color: 'var(--text-secondary)' }}>Fills immediately at best available quotes</td>
               <td style={{ padding: '12px 16px' }}><span className="pill pill-warn">Consumes (Taker)</span></td>
               <td style={{ padding: '12px 16px', color: 'var(--bear)' }}>Higher in thin books</td>
             </tr>
             <tr style={{ borderBottom: '1px solid var(--border)' }}>
               <td style={{ padding: '12px 16px', fontWeight: 600 }}>Limit Order</td>
-              <td style={{ padding: '12px 16px', color: 'var(--text-secondary)' }}>Waits at your exact price or better</td>
-              <td style={{ padding: '12px 16px' }}><span className="pill pill-live">Provides (Maker)</span></td>
-              <td style={{ padding: '12px 16px', color: 'var(--bull)' }}>Zero (may go unfilled)</td>
+              <td style={{ padding: '12px 16px', color: 'var(--text-secondary)' }}>Passive: waits at your price (marketable limit crosses immediately)</td>
+              <td style={{ padding: '12px 16px' }}><span className="pill pill-live">Maker (if resting)</span></td>
+              <td style={{ padding: '12px 16px', color: 'var(--bull)' }}>Price capped (may miss)</td>
             </tr>
-            <tr>
-              <td style={{ padding: '12px 16px', fontWeight: 600 }}>Stop / Stop-Loss</td>
-              <td style={{ padding: '12px 16px', color: 'var(--text-secondary)' }}>Sleeps until triggered, then fires a Market order</td>
+            <tr style={{ borderBottom: '1px solid var(--border)' }}>
+              <td style={{ padding: '12px 16px', fontWeight: 600 }}>Stop-Market (SL-M)</td>
+              <td style={{ padding: '12px 16px', color: 'var(--text-secondary)' }}>Triggers into a Market order (discontinued on NSE options)</td>
               <td style={{ padding: '12px 16px' }}><span className="pill pill-bear">Fuels Cascades</span></td>
               <td style={{ padding: '12px 16px', color: 'var(--bear)' }}>High during fast spikes</td>
+            </tr>
+            <tr>
+              <td style={{ padding: '12px 16px', fontWeight: 600 }}>Stop-Limit (SL)</td>
+              <td style={{ padding: '12px 16px', color: 'var(--text-secondary)' }}>Triggers into a capped Limit order (required for NSE options)</td>
+              <td style={{ padding: '12px 16px' }}><span className="pill pill-warn">Conditional</span></td>
+              <td style={{ padding: '12px 16px', color: 'var(--accent)' }}>Can stay unfilled on gaps</td>
             </tr>
           </tbody>
         </table>

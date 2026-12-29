@@ -3,7 +3,7 @@ import type { ChapterGuideContent } from '../../components/lesson/ChapterGuide';
 export const CH02_GUIDE: ChapterGuideContent = {
   readTime: '3 min read',
   bigIdea:
-    'Price does not move because “more people bought than sold.” Every trade needs one buyer and one seller. Price moves only when urgent Market orders consume resting Limit orders faster than new ones show up.',
+    'Price does not move because “more people bought than sold.” Every trade matches equal buy and sell quantity. Price shifts when urgent orders consume resting Limit orders — or when market makers cancel and reprice quotes.',
   sections: [
     {
       number: '01',
@@ -16,26 +16,27 @@ export const CH02_GUIDE: ChapterGuideContent = {
         'Asks (red, top half): Sellers waiting patiently to sell at a fixed price or higher.',
         'Bids (green, bottom half): Buyers waiting patiently to buy at a fixed price or lower.',
         'Spread: The small gap between the highest Bid (best buyer) and lowest Ask (best seller).',
+        'Quote Cancel / Replace: Price can jump even with zero trades when resting quotes are pulled and reposted higher or lower (common right before news).',
       ],
       analogy: {
-        label: 'Why Every Trade Has Equal Buyers and Sellers',
-        text: 'If you buy 10 shares, someone else MUST sell you those exact 10 shares — otherwise no trade happens. So when price shoots up, it means urgent buyers agreed to pay the sellers’ higher Ask tags right now.',
+        label: 'Why Every Trade Matches Equal Quantity',
+        text: 'If you buy 10 shares, someone else (or several sellers combined) MUST sell you those exact 10 shares — matched quantity, not headcount. Price rises when urgent buyers lift higher Ask tags faster than sellers refill them, or when sellers pull lower offers.',
       },
     },
     {
       number: '02',
-      heading: 'The 3 Order Types You Actually Need to Understand',
+      heading: 'Order Types You Actually Need to Understand',
       body: [
-        'Once you know the Order Book holds waiting tags, the three order types become effortless:',
+        'Once you know the Order Book holds waiting tags, the main order types — including India’s options rule — become effortless:',
       ],
       bullets: [
-        'Limit Order (“I will wait for my price”): You place a tag in the Order Book (say, Buy at ₹99.5). You add liquidity and never pay worse than your price — though price might never come down to fill you.',
-        'Market Order (“Give it to me right now!”): You skip waiting and instantly grab the best waiting tag on the opposite side. If your order is big, you eat through multiple price tags — pushing price up or down.',
-        'Stop / Stop-Loss Order (“Emergency exit button”): It sleeps until price touches a trigger level — and the instant price touches it, it turns into a Market Order demanding immediate execution!',
+        'Passive Limit Order (“Wait for my price”): Adds liquidity to the book. Never fills worse than your price, though price may miss you. Note: a marketable Limit (e.g., Buy Limit priced at or above the Ask) crosses the spread immediately as a liquidity taker!',
+        'Market Order (“Fill right now”): Skips waiting and eats the best resting quotes on the opposite side. Big orders walk through multiple levels, causing slippage.',
+        'Stop-Market (SL-M) vs. Stop-Limit (SL): SL-M triggers into a Market order (guaranteed exit, slippage risk). SL-Limit triggers into a Limit order (caps fill price, but can go unfilled if price gaps past your limit!). Important for India: NSE discontinued SL-M orders for index & stock options from Sep 27, 2021 (NSE/FAOP/49677) due to freak trades — options traders must use SL-Limit.',
       ],
       analogy: {
-        label: 'What Causes Slippage?',
-        text: 'Suppose 30 units are for sale at ₹100.2, and the next seller asks ₹100.6. If you smash “Market Buy 50,” you buy 30 at ₹100.2 and the remaining 20 at ₹100.6. Your average price is worse than ₹100.2 — that gap is Slippage.',
+        label: 'What Causes Slippage & How Institutions Actually Fill',
+        text: 'Suppose 30 units sit for sale at ₹100.2 and the next Ask is ₹100.6. A “Market Buy 50” fills 30 at ₹100.2 and 20 at ₹100.6 — that gap is slippage. Because of this, large funds rarely dump single Market orders; they slice size with TWAP/VWAP algos, iceberg orders, and off-exchange dark pools (where available).',
       },
     },
     {

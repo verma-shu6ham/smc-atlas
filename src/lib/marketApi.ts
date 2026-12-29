@@ -94,12 +94,53 @@ function ttlFor(tf: Timeframe, limit: HistoryDepth): number {
   return 300_000;
 }
 
+const COINBASE_OFFLINE_CACHE = 'smc-atlas-coinbase-v1';
+
+async function readOfflineCache(key: string): Promise<{ ts: number; series: MarketSeries } | null> {
+  if (typeof window === 'undefined' || !('caches' in window)) return null;
+  try {
+    const cache = await window.caches.open(COINBASE_OFFLINE_CACHE);
+    const hit = await cache.match(`https://smc-atlas.local/cache/${encodeURIComponent(key)}`);
+    if (!hit) return null;
+    const data = (await hit.json()) as { ts?: number; series?: MarketSeries };
+    if (!data?.series || !Array.isArray(data.series.candles) || !Number.isFinite(data.ts)) return null;
+    return { ts: data.ts!, series: data.series };
+  } catch {
+    return null;
+  }
+}
+
+async function writeOfflineCache(key: string, ts: number, series: MarketSeries): Promise<void> {
+  if (typeof window === 'undefined' || !('caches' in window)) return;
+  try {
+    const cache = await window.caches.open(COINBASE_OFFLINE_CACHE);
+    const res = new Response(JSON.stringify({ ts, series }), {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    await cache.put(`https://smc-atlas.local/cache/${encodeURIComponent(key)}`, res);
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
+function isAbortError(err: unknown): boolean {
+  return err instanceof DOMException && err.name === 'AbortError';
+}
+
 function normalizeCoinbase(rows: number[][]): OHLCV[] {
   const byTime = new Map<number, OHLCV>();
   for (const r of rows) {
     if (!Array.isArray(r) || r.length < 5) continue;
     const [time, low, high, open, close, volume] = r;
-    if (!Number.isFinite(time)) continue;
+    if (
+      !Number.isFinite(time) ||
+      !Number.isFinite(open) ||
+      !Number.isFinite(high) ||
+      !Number.isFinite(low) ||
+      !Number.isFinite(close)
+    ) {
+      continue;
+    }
     byTime.set(time, {
       time,
       open,
@@ -116,9 +157,13 @@ async function fetchCoinbasePage(
   product: string,
   granularity: number,
   startSec?: number,
-  endSec?: number
+  endSec?: number,
+  parentSignal?: AbortSignal
 ): Promise<OHLCV[]> {
+  if (parentSignal?.aborted) throw new DOMException('Aborted', 'AbortError');
   const controller = new AbortController();
+  const onParentAbort = () => controller.abort();
+  parentSignal?.addEventListener('abort', onParentAbort, { once: true });
   const timeoutId = window.setTimeout(() => controller.abort(), 7000);
   try {
     const params = new URLSearchParams({ granularity: String(granularity) });
@@ -127,24 +172,37 @@ async function fetchCoinbasePage(
       params.set('end', new Date(endSec * 1000).toISOString());
     }
     const url = `https://api.exchange.coinbase.com/products/${product}/candles?${params.toString()}`;
-    const res = await fetch(url, { signal: controller.signal });
+    const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const raw = (await res.json()) as number[][];
     return normalizeCoinbase(raw);
   } finally {
     window.clearTimeout(timeoutId);
+    parentSignal?.removeEventListener('abort', onParentAbort);
   }
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'));
+  return new Promise((resolve, reject) => {
+    const id = window.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(id);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 async function fetchCoinbase(
   meta: SymbolMeta,
   tf: Timeframe,
   limit: HistoryDepth,
-  onProgress?: (loaded: number, target: number) => void
+  onProgress?: (loaded: number, target: number) => void,
+  signal?: AbortSignal
 ): Promise<MarketSeries> {
   const granularity =
     tf === '1m' ? 60 : tf === '5m' ? 300 : tf === '15m' ? 900 : tf === '1h' || tf === '4h' ? 3600 : 86400;
@@ -152,27 +210,29 @@ async function fetchCoinbase(
   // Coinbase returns up to 300 bars per request; 4H aggregates 1H bars (8 pages × 290 ≈ ~580 4H bars max).
   const rawTarget = tf === '4h' ? Math.min(limit * 4, 2400) : limit;
   const maxPages = Math.min(8, Math.ceil(rawTarget / 290));
+  const displayTarget = tf === '4h' ? Math.min(limit, Math.floor((maxPages * 290) / 4)) : limit;
   const merged = new Map<number, OHLCV>();
 
   let endSec = Math.floor(Date.now() / 1000);
   const windowSpan = granularity * 290;
 
   for (let page = 0; page < maxPages; page++) {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     const startSec = endSec - windowSpan;
     const rows =
       page === 0 && limit <= 240
-        ? await fetchCoinbasePage(meta.coinbaseProduct!, granularity)
-        : await fetchCoinbasePage(meta.coinbaseProduct!, granularity, startSec, endSec);
+        ? await fetchCoinbasePage(meta.coinbaseProduct!, granularity, undefined, undefined, signal)
+        : await fetchCoinbasePage(meta.coinbaseProduct!, granularity, startSec, endSec, signal);
 
     if (rows.length === 0) break;
     for (const r of rows) merged.set(r.time, r);
 
     const effectiveCount = tf === '4h' ? Math.floor(merged.size / 4) : merged.size;
-    onProgress?.(Math.min(limit, effectiveCount), limit);
+    onProgress?.(Math.min(displayTarget, effectiveCount), displayTarget);
 
     if (merged.size >= rawTarget || rows.length < 20) break;
     endSec = rows[0].time - granularity;
-    if (page < maxPages - 1) await sleep(110);
+    if (page < maxPages - 1) await sleep(110, signal);
   }
 
   let candles = Array.from(merged.values()).sort((a, b) => a.time - b.time);
@@ -194,9 +254,9 @@ async function fetchCoinbase(
   };
 }
 
-async function fetchSnapshot(meta: SymbolMeta, tf: Timeframe): Promise<MarketSeries> {
+async function fetchSnapshot(meta: SymbolMeta, tf: Timeframe, signal?: AbortSignal): Promise<MarketSeries> {
   const file = meta.snapshotFile ?? '/datasets/btcusd-15m.json';
-  const res = await fetch(file);
+  const res = await fetch(file, { signal });
   if (!res.ok) throw new Error(`Snapshot HTTP ${res.status}`);
   const data = (await res.json()) as MarketSeries;
 
@@ -222,7 +282,8 @@ export async function loadMarketSeries(
   tf: Timeframe,
   forceRefresh = false,
   limit: HistoryDepth = 240,
-  onProgress?: (loaded: number, target: number) => void
+  onProgress?: (loaded: number, target: number) => void,
+  signal?: AbortSignal
 ): Promise<{ series: MarketSeries; warning?: string }> {
   const meta = SYMBOLS.find((s) => s.id === symbolId) ?? SYMBOLS[0];
   const effectiveLimit: HistoryDepth = meta.feed === 'coinbase' ? limit : 240;
@@ -235,28 +296,42 @@ export async function loadMarketSeries(
 
   if (meta.feed === 'coinbase') {
     try {
-      const series = await fetchCoinbase(meta, tf, effectiveLimit, onProgress);
-      memoryCache.set(cacheKey, { ts: Date.now(), series });
+      const series = await fetchCoinbase(meta, tf, effectiveLimit, onProgress, signal);
+      const now = Date.now();
+      memoryCache.set(cacheKey, { ts: now, series });
+      void writeOfflineCache(cacheKey, now, series);
       return { series };
-    } catch {
+    } catch (err) {
+      if (signal?.aborted || isAbortError(err)) {
+        // Distinguish user/switch cancellation from internal 7s page timeout
+        if (signal?.aborted) throw err;
+      }
       if (cached) {
         return {
           series: { ...cached.series, freshness: 'cached' },
           warning: 'Live feed unreachable — showing last cached candles.',
         };
       }
+      const diskCached = await readOfflineCache(cacheKey);
+      if (diskCached) {
+        const ageMin = Math.max(1, Math.round((Date.now() - diskCached.ts) / 60_000));
+        return {
+          series: { ...diskCached.series, freshness: 'cached' },
+          warning: `Live feed unreachable — showing offline cached Coinbase bars (~${ageMin} min old).`,
+        };
+      }
       if (meta.id === 'BTCUSD') {
-        const snap = await fetchSnapshot(meta, tf);
+        const snap = await fetchSnapshot(meta, tf, signal);
         return {
           series: snap,
-          warning: 'Live Coinbase feed unreachable right now — showing offline BTC snapshot (240 bars max).',
+          warning: `Live Coinbase feed unreachable right now — showing offline BTC snapshot (${snap.candles.length} bars).`,
         };
       }
       throw new Error(`Unable to reach live ${meta.label} feed right now. Check connection or switch to BTC/Snapshot symbols.`);
     }
   }
 
-  const snap = await fetchSnapshot(meta, tf);
+  const snap = await fetchSnapshot(meta, tf, signal);
   memoryCache.set(cacheKey, { ts: Date.now(), series: snap });
   return { series: snap };
 }

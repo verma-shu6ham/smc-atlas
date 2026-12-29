@@ -43,15 +43,7 @@ export default defineConfig({
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/api\.exchange\.coinbase\.com\/.*/i,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'coinbase-candles-cache',
-              expiration: {
-                maxEntries: 40,
-                maxAgeSeconds: 60 * 60 * 24,
-              },
-              networkTimeoutSeconds: 6,
-            },
+            handler: 'NetworkOnly',
           },
           {
             urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,

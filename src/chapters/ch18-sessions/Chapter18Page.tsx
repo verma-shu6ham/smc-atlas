@@ -10,9 +10,9 @@ type Tab = 'guide' | 'lab' | 'quiz';
 
 const SESSIONS = [
   { id: 'asia', name: 'Asia Session', ist: '05:30 – 12:30 IST', utc: '00:00 – 07:00 UTC', start: 0, width: 29.2, color: '#4B91D6', note: 'Often builds a relatively tight box; mark Asia High & Low as clean overnight liquidity pools.' },
-  { id: 'nse', name: 'NSE Cash (Mon–Fri)', ist: '09:15 – 15:30 IST', utc: '03:45 – 10:00 UTC', start: 15.6, width: 26.0, color: 'var(--accent)', note: 'Indian equities/index hours: sharp opening drive (09:15–10:15 IST), calmer midday chop, strong closing hour (14:30–15:30 IST).' },
-  { id: 'ldn', name: 'London Killzone', ist: '12:30 – 15:30 IST', utc: '07:00 – 10:00 UTC', start: 29.2, width: 12.5, color: 'var(--bull)', note: 'European bank open — frequently sweeps one boundary of the Asian range before launching expansion.' },
-  { id: 'ny', name: 'New York Killzone', ist: '17:30 – 21:30 IST', utc: '12:00 – 16:00 UTC', start: 50.0, width: 16.7, color: 'var(--bear)', note: 'Peak global volume window overlapping London & US desks — strongest follow-through (watch US news at 18:00/19:00 IST).' },
+  { id: 'nse', name: 'NSE Cash + F&O (Mon–Fri)', ist: '09:15 – 15:30 IST', utc: '03:45 – 10:00 UTC', start: 15.6, width: 26.0, color: 'var(--accent)', note: 'Pre-open 09:00–09:15 · Equity cash 09:15–15:30 · CAS 2.0 auction 15:30–15:40 · F&O to 15:45 IST (expiring index stops at 15:30, settled on 15:00–15:30 VWAP; eff. Dec 7, 2026).' },
+  { id: 'ldn', name: 'London Killzone (winter)', ist: '12:30 – 15:30 IST', utc: '07:00 – 10:00 UTC', start: 29.2, width: 12.5, color: 'var(--bull)', note: 'European bank open — shifts ~1 hr earlier in IST during UK BST summer. Frequently sweeps Asia’s range before expanding.' },
+  { id: 'ny', name: 'New York Killzone (winter)', ist: '17:30 – 21:30 IST', utc: '12:00 – 16:00 UTC', start: 50.0, width: 16.7, color: 'var(--bear)', note: 'Peak overlap — shifts ~1 hr earlier in IST during US EDT summer. 08:30 ET news (CPI/NFP) lands at 18:00 IST (EDT) / 19:00 IST (EST).' },
 ];
 
 const CH18_QUIZ: QuizQuestion[] = [

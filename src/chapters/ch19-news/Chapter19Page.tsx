@@ -111,7 +111,7 @@ export function Chapter19Page({ progress, onSaveProgress, onNextChapter }: Props
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <TryThisCard
             steps={[
-              'Compare "Enter 2m Before News" vs. "Wait 20m Post-News" — notice the planned −1R stop turning into −1.9R gap slippage on the pre-news spike.',
+              'Compare "Enter 2m Before News" vs. "Wait 20m Post-News" — notice the planned −1R stop turning into −1.85R gap slippage on the pre-news spike.',
               'Notice waiting for the whip to clear keeps risk strictly bounded AND reveals which side actually won.',
             ]}
           />
@@ -141,6 +141,51 @@ export function Chapter19Page({ progress, onSaveProgress, onNextChapter }: Props
                 </>
               )}
             </div>
+          </div>
+
+          <div className="panel" style={{ overflowX: 'auto' }}>
+            <div className="panel-header">
+              <div>
+                <h3 className="panel-title">Key Red-Folder Release Times (ET · UTC · IST)</h3>
+                <p className="panel-sub">US releases shift 1 hr earlier in IST during EDT (summer) vs. EST (winter)</p>
+              </div>
+            </div>
+            <table className="data-table" style={{ minWidth: 540 }}>
+              <thead>
+                <tr>
+                  <th>Event</th>
+                  <th>Local Time</th>
+                  <th>Summer (EDT)</th>
+                  <th>Winter (EST)</th>
+                </tr>
+              </thead>
+              <tbody className="mono" style={{ fontSize: 12 }}>
+                <tr>
+                  <td style={{ fontFamily: 'var(--font-sans)', fontWeight: 600 }}>US CPI (BLS)</td>
+                  <td>08:30 AM ET</td>
+                  <td>12:30 UTC · 18:00 IST</td>
+                  <td>13:30 UTC · 19:00 IST</td>
+                </tr>
+                <tr>
+                  <td style={{ fontFamily: 'var(--font-sans)', fontWeight: 600 }}>US NFP (1st Fri, BLS)</td>
+                  <td>08:30 AM ET</td>
+                  <td>12:30 UTC · 18:00 IST</td>
+                  <td>13:30 UTC · 19:00 IST</td>
+                </tr>
+                <tr>
+                  <td style={{ fontFamily: 'var(--font-sans)', fontWeight: 600 }}>FOMC Decision (Fed)</td>
+                  <td>02:00 PM ET (+30m PC)</td>
+                  <td>18:00 UTC · 23:30 IST</td>
+                  <td>19:00 UTC · 00:30 IST +1d</td>
+                </tr>
+                <tr>
+                  <td style={{ fontFamily: 'var(--font-sans)', fontWeight: 600 }}>RBI MPC (India)</td>
+                  <td>10:00 AM IST</td>
+                  <td>04:30 UTC · 10:00 IST</td>
+                  <td>04:30 UTC · 10:00 IST</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       )}

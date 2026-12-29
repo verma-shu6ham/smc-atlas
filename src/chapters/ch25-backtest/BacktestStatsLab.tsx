@@ -111,9 +111,8 @@ export function BacktestStatsLab({ trades, onOpenSandbox }: Props) {
     const executed = ordered.filter((t) => t.direction !== 'pass' && t.outcome !== 'pass' && t.outcome !== 'open');
     const passes = ordered.filter((t) => t.direction === 'pass' || t.outcome === 'pass');
     const wins = executed.filter((t) => t.outcome === 'win');
-    const losses = executed.filter((t) => t.outcome === 'loss');
-    const grossWinR = wins.reduce((s, t) => s + Math.max(0, t.rMultiple), 0);
-    const grossLossR = Math.abs(losses.reduce((s, t) => s + Math.min(0, t.rMultiple), 0));
+    const grossWinR = executed.reduce((s, t) => s + (t.rMultiple > 0 ? t.rMultiple : 0), 0);
+    const grossLossR = Math.abs(executed.reduce((s, t) => s + (t.rMultiple < 0 ? t.rMultiple : 0), 0));
     const totalR = executed.reduce((s, t) => s + t.rMultiple, 0);
     const avgR = executed.length > 0 ? totalR / executed.length : 0;
     const winRate = executed.length > 0 ? (wins.length / executed.length) * 100 : 0;
@@ -135,7 +134,7 @@ export function BacktestStatsLab({ trades, onOpenSandbox }: Props) {
       executed.length >= 50
         ? { label: 'Usable Baseline', tone: 'pill-live' }
         : executed.length >= 30
-        ? { label: 'Forming Signal', tone: 'pill-live' }
+        ? { label: 'Forming Signal (Wide CI)', tone: 'pill-warn' }
         : executed.length >= 15
         ? { label: 'Early Hint Only', tone: 'pill-warn' }
         : { label: 'Noise (< 15 Trades)', tone: 'pill-bear' };
@@ -152,7 +151,8 @@ export function BacktestStatsLab({ trades, onOpenSandbox }: Props) {
       sampleStatus,
       bySetup: groupBy(executed, (t) => t.setupTag || 'Untagged'),
       bySymbol: groupBy(executed, (t) => t.symbol || 'Unknown'),
-      byRegime: groupBy(executed, (t) => t.regime || 'Unlabeled (v0.5)'),
+      byRegime: groupBy(executed, (t) => t.regime || 'Unlabeled'),
+      bySession: groupBy(executed, (t) => t.session || 'Unlabeled'),
     };
   }, [sourceTrades]);
 
@@ -239,7 +239,7 @@ export function BacktestStatsLab({ trades, onOpenSandbox }: Props) {
             <div className="stat-val mono" style={{ color: stats.maxDdR >= 6 ? 'var(--bear)' : 'var(--text)' }}>
               -{stats.maxDdR.toFixed(2)}R
             </div>
-            <div className="stat-sub">At 1% risk = -{stats.maxDdR.toFixed(1)}% DD</div>
+            <div className="stat-sub">At 1% risk ≈ -{(100 - Math.pow(0.99, stats.maxDdR) * 100).toFixed(1)}% compounded</div>
           </div>
         </div>
 
@@ -272,7 +272,7 @@ export function BacktestStatsLab({ trades, onOpenSandbox }: Props) {
 
       {/* Breakdown Tables */}
       {stats.executed.length > 0 && (
-        <div className="stats-grid-3">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 14 }}>
           <div className="panel panel-pad">
             <h3 className="panel-title" style={{ marginBottom: 10 }}>By Setup Tag</h3>
             <table className="data-table">
@@ -298,6 +298,25 @@ export function BacktestStatsLab({ trades, onOpenSandbox }: Props) {
               <thead><tr><th>Regime</th><th>N</th><th>WR</th><th>Net R</th></tr></thead>
               <tbody className="mono">
                 {stats.byRegime.map((r) => (
+                  <tr key={r.key}>
+                    <td style={{ fontFamily: 'var(--font-sans)', fontSize: 12 }}>{r.key}</td>
+                    <td>{r.count}</td>
+                    <td>{r.winRate.toFixed(0)}%</td>
+                    <td style={{ color: r.totalR >= 0 ? 'var(--bull)' : 'var(--bear)', fontWeight: 600 }}>
+                      {r.totalR >= 0 ? '+' : ''}{r.totalR.toFixed(2)}R
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="panel panel-pad">
+            <h3 className="panel-title" style={{ marginBottom: 10 }}>By Session</h3>
+            <table className="data-table">
+              <thead><tr><th>Session</th><th>N</th><th>WR</th><th>Net R</th></tr></thead>
+              <tbody className="mono">
+                {stats.bySession.map((r) => (
                   <tr key={r.key}>
                     <td style={{ fontFamily: 'var(--font-sans)', fontSize: 12 }}>{r.key}</td>
                     <td>{r.count}</td>

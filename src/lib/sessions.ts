@@ -32,12 +32,12 @@ function classifyMinute(unixSec: number, mode: SessionMode): { kind: SessionBand
     return null;
   }
 
-  // Global SMC Killzones / Sessions (UTC, IST equivalents in tooltips/UI)
+  // Global SMC Killzones / Sessions (winter-aligned UTC; shift −1 hr in IST during US/UK DST)
   // Asia: 00:00–07:00 UTC (05:30–12:30 IST)
   if (mins >= 0 && mins < 420) return { kind: 'asia', label: 'ASIA' };
-  // London Killzone: 07:00–10:00 UTC (12:30–15:30 IST)
+  // London Killzone: 07:00–10:00 UTC (12:30–15:30 IST winter; 11:30–14:30 IST BST)
   if (mins >= 420 && mins < 600) return { kind: 'london', label: 'LDN' };
-  // New York Killzone: 12:00–16:00 UTC (17:30–21:30 IST)
+  // New York Killzone: 12:00–16:00 UTC (17:30–21:30 IST EST; 16:30–20:30 IST EDT)
   if (mins >= 720 && mins < 960) return { kind: 'ny', label: 'NY' };
   return null;
 }
@@ -45,8 +45,14 @@ function classifyMinute(unixSec: number, mode: SessionMode): { kind: SessionBand
 /**
  * Returns a human-readable session tag for a specific candle timestamp (used when logging Replay trades).
  */
-export function getActiveSessionTag(unixSec: number): string {
+export function getActiveSessionTag(unixSec: number, isIndianMarket = false): string {
   const { mins, weekday } = minutesUtc(unixSec);
+  if (isIndianMarket) {
+    // Mon–Fri NSE: 09:15–15:30 IST continuous (225–600 UTC min); CAS/F&O to 15:45 IST (615 UTC min)
+    if (weekday >= 1 && weekday <= 5 && mins >= 225 && mins < 600) return 'NSE Cash';
+    if (weekday >= 1 && weekday <= 5 && mins >= 600 && mins < 615) return 'NSE CAS/F&O';
+    return 'NSE Off-Hours';
+  }
   if (mins >= 720 && mins < 960) return 'NY KZ';
   if (mins >= 420 && mins < 600) return 'London KZ';
   if (weekday >= 1 && weekday <= 5 && mins >= 225 && mins < 420) return 'NSE / Asia';

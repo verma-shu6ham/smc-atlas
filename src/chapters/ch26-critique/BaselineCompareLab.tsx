@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { TryThisCard } from '../../components/lesson/TryThisCard';
 import { findLiquiditySweeps } from '../../detectors/liquidity';
@@ -112,27 +112,42 @@ export function BaselineCompareLab() {
   const [series, setSeries] = useState<MarketSeries | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const abortRef = useRef<AbortController | null>(null);
+  const reqIdRef = useRef(0);
 
   const loadData = useCallback(async (sym: string) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const reqId = ++reqIdRef.current;
+
     setLoading(true);
     setWarning(null);
     try {
       const meta = SYMBOLS.find((s) => s.id === sym);
       const depth = meta?.feed === 'coinbase' ? 1200 : 240;
-      const res = await loadMarketSeries(sym, '15m', false, depth);
+      const res = await loadMarketSeries(sym, '15m', false, depth, undefined, controller.signal);
+      if (reqId !== reqIdRef.current || controller.signal.aborted) return;
       setSeries(res.series);
       if (res.warning) setWarning(res.warning);
     } catch {
-      const fallback = await loadMarketSeries('NIFTY50', '15m', false, 240);
-      setSeries(fallback.series);
-      setWarning('Live feed unreachable — comparing on offline NIFTY 50 snapshot.');
+      if (reqId !== reqIdRef.current || controller.signal.aborted) return;
+      try {
+        const fallback = await loadMarketSeries('NIFTY50', '15m', false, 240, undefined, controller.signal);
+        if (reqId !== reqIdRef.current || controller.signal.aborted) return;
+        setSeries(fallback.series);
+        setWarning('Live feed unreachable — comparing on offline NIFTY 50 snapshot.');
+      } catch {
+        // Ignore aborted fallback
+      }
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void loadData(symbol);
+    return () => abortRef.current?.abort();
   }, [symbol, loadData]);
 
   const results = useMemo(() => {

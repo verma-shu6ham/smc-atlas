@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BookmarkPlus,
@@ -22,6 +22,12 @@ import { buildSyncedHtfCandles, getHtfMapping, readQuickHtfBias } from '../lib/m
 import type { ChartBookmark, PaperTrade } from '../types/curriculum';
 import type { MarketSeries, OHLCV, Timeframe } from '../types/market';
 import type { OverlayPrimitive } from '../types/detector';
+
+const MIN_REPLAY_BARS = 25;
+
+function makeId(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+}
 
 interface Props {
   theme: 'dark' | 'light';
@@ -56,11 +62,14 @@ export function SandboxPage({
   // Blind Bar-by-Bar Replay + Paper Trade State
   const [replayOn, setReplayOn] = useState(false);
   const [replayCount, setReplayCount] = useState(0);
+  const [maxRevealedIndex, setMaxRevealedIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [openTrade, setOpenTrade] = useState<PaperTrade | null>(null);
   const [lastClosedTrade, setLastClosedTrade] = useState<PaperTrade | null>(null);
 
   const [hovered, setHovered] = useState<OHLCV | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const reqIdRef = useRef(0);
 
   // Detector plugin states (Default OFF so eyes train first!)
   const [enabledDetectors, setEnabledDetectors] = useState<Record<string, boolean>>({});
@@ -76,7 +85,22 @@ export function SandboxPage({
   const meta = SYMBOLS.find((s) => s.id === symbol) ?? SYMBOLS[0];
   const allowedTfs = availableTimeframesFor(symbol);
 
+  const confirmDiscardOpenTrade = useCallback(
+    (action: string) => {
+      if (!openTrade) return true;
+      return window.confirm(
+        `You have an open ${openTrade.direction.toUpperCase()} replay trade. ${action} will discard it without logging to your journal. Continue?`
+      );
+    },
+    [openTrade]
+  );
+
   const fetchData = useCallback(async (sym: string, tf: Timeframe, depth: HistoryDepth, force = false) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const reqId = ++reqIdRef.current;
+
     setLoading(true);
     setLoadProgress(null);
     setError(null);
@@ -85,20 +109,34 @@ export function SandboxPage({
     setOpenTrade(null);
     setLastClosedTrade(null);
     try {
-      const res = await loadMarketSeries(sym, tf, force, depth, (loaded, target) => {
-        setLoadProgress(`Fetching Coinbase history: ${loaded} / ${target} bars…`);
-      });
+      const res = await loadMarketSeries(
+        sym,
+        tf,
+        force,
+        depth,
+        (loaded, target) => {
+          if (reqId === reqIdRef.current) {
+            setLoadProgress(`Fetching Coinbase history: ${loaded} / ${target} bars…`);
+          }
+        },
+        controller.signal
+      );
+      if (reqId !== reqIdRef.current || controller.signal.aborted) return;
       setSeries(res.series);
       setRefreshNonce((n) => n + 1);
       if (res.warning) setWarning(res.warning);
       setReplayOn(false);
       setReplayCount(res.series.candles.length);
+      setMaxRevealedIndex(res.series.candles.length);
       setHovered(null);
     } catch (err) {
+      if (reqId !== reqIdRef.current || controller.signal.aborted) return;
       setError(err instanceof Error ? err.message : 'Unable to load chart data.');
     } finally {
-      setLoading(false);
-      setLoadProgress(null);
+      if (reqId === reqIdRef.current) {
+        setLoading(false);
+        setLoadProgress(null);
+      }
     }
   }, []);
 
@@ -110,26 +148,26 @@ export function SandboxPage({
     }
     void fetchData(symbol, timeframe, meta.feed === 'coinbase' ? historyDepth : 240);
     onChangeDefaults(symbol, timeframe);
+    return () => abortRef.current?.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol, timeframe, historyDepth]);
 
   useEffect(() => {
     if (!playing || !replayOn || !series) return;
-    if (replayCount >= series.candles.length) {
-      setPlaying(false);
-      return;
-    }
+    const total = series.candles.length;
     const id = window.setInterval(() => {
       setReplayCount((n) => {
-        if (n >= series.candles.length) {
+        if (n >= total) {
           setPlaying(false);
           return n;
         }
-        return n + 1;
+        const next = n + 1;
+        setMaxRevealedIndex((m) => Math.max(m, next));
+        return next;
       });
     }, 650);
     return () => window.clearInterval(id);
-  }, [playing, replayOn, replayCount, series]);
+  }, [playing, replayOn, series]);
 
   const visibleCandles = useMemo(() => {
     if (!series) return [];
@@ -148,6 +186,9 @@ export function SandboxPage({
     const feeR = (openTrade.entryPrice * (openTrade.feeBps / 10000)) / riskDist;
 
     let closed: PaperTrade | null = null;
+    const classifyOutcome = (netR: number): PaperTrade['outcome'] =>
+      Math.abs(netR) < 0.05 ? 'breakeven' : netR > 0 ? 'win' : 'loss';
+
     if (openTrade.direction === 'long') {
       if (latestBar.low <= sl) {
         const fill = latestBar.open <= sl ? latestBar.open : sl;
@@ -159,12 +200,13 @@ export function SandboxPage({
           rMultiple: (fill - openTrade.entryPrice) / riskDist - feeR,
         };
       } else if (latestBar.high >= tp) {
+        const netR = (tp - openTrade.entryPrice) / riskDist - feeR;
         closed = {
           ...openTrade,
-          outcome: 'win',
+          outcome: classifyOutcome(netR),
           exitTime: latestBar.time,
           exitPrice: tp,
-          rMultiple: (tp - openTrade.entryPrice) / riskDist - feeR,
+          rMultiple: netR,
         };
       }
     } else if (openTrade.direction === 'short') {
@@ -178,12 +220,13 @@ export function SandboxPage({
           rMultiple: (openTrade.entryPrice - fill) / riskDist - feeR,
         };
       } else if (latestBar.low <= tp) {
+        const netR = (openTrade.entryPrice - tp) / riskDist - feeR;
         closed = {
           ...openTrade,
-          outcome: 'win',
+          outcome: classifyOutcome(netR),
           exitTime: latestBar.time,
           exitPrice: tp,
-          rMultiple: (openTrade.entryPrice - tp) / riskDist - feeR,
+          rMultiple: netR,
         };
       }
     }
@@ -250,7 +293,7 @@ export function SandboxPage({
     () => computeSessionBands(visibleCandles, timeframe, sessionMode),
     [visibleCandles, timeframe, sessionMode]
   );
-  const activeSessionTag = latestBar ? getActiveSessionTag(latestBar.time) : 'Off-Killzone';
+  const activeSessionTag = latestBar ? getActiveSessionTag(latestBar.time, meta.id === 'NIFTY50') : 'Off-Killzone';
   const htfMapping = getHtfMapping(timeframe);
   const syncedHtf = useMemo(
     () => (htfMapping ? buildSyncedHtfCandles(visibleCandles, htfMapping.seconds) : { candles: [], openBarStartSec: null }),
@@ -260,27 +303,37 @@ export function SandboxPage({
 
   const toggleReplay = () => {
     if (!series) return;
+    if (replayOn && !confirmDiscardOpenTrade('Exiting Replay')) return;
+    if (!replayOn && series.candles.length < MIN_REPLAY_BARS) {
+      setWarning(`Need at least ${MIN_REPLAY_BARS} bars for Blind Replay — switch to 15m/1H or a Coinbase symbol.`);
+      return;
+    }
     setOpenTrade(null);
     setLastClosedTrade(null);
     if (!replayOn) {
+      const startAt = Math.max(MIN_REPLAY_BARS, series.candles.length - 40);
       setReplayOn(true);
-      setReplayCount(Math.max(25, series.candles.length - 40));
+      setReplayCount(startAt);
+      setMaxRevealedIndex(startAt);
       setPlaying(false);
     } else {
       setReplayOn(false);
       setPlaying(false);
       setReplayCount(series.candles.length);
+      setMaxRevealedIndex(series.candles.length);
     }
   };
 
   const jumpToRegime = (target: MarketRegimeLabel | 'random') => {
-    if (!series) return;
+    if (!series || openTrade) return;
+    if (series.candles.length < MIN_REPLAY_BARS) return;
     setPlaying(false);
     setOpenTrade(null);
     setLastClosedTrade(null);
     const nextEnd = findRegimeWindowStart(series.candles, target, 60, 40);
     setReplayOn(true);
     setReplayCount(nextEnd);
+    setMaxRevealedIndex(nextEnd);
   };
 
   const handleCloseManual = () => {
@@ -304,9 +357,9 @@ export function SandboxPage({
   };
 
   const handleLogPass = (setupTag: string, passNote: string) => {
-    if (!latestBar) return;
+    if (!latestBar || replayCount < maxRevealedIndex) return;
     const t: PaperTrade = {
-      id: `pass-${Date.now()}`,
+      id: makeId('pass'),
       symbol: meta.label,
       timeframe,
       direction: 'pass',
@@ -330,7 +383,7 @@ export function SandboxPage({
     e.preventDefault();
     if (!note.trim()) return;
     onAddBookmark({
-      id: `bm-${Date.now()}`,
+      id: makeId('bm'),
       symbol: meta.label,
       timeframe,
       chapterRef: 'Sandbox Note',
@@ -344,6 +397,7 @@ export function SandboxPage({
   };
 
   const detectorOverlayCount = overlays.filter((o) => !o.id.startsWith('trade-')).length;
+  const isPeeking = replayOn && !openTrade && replayCount < maxRevealedIndex;
 
   return (
     <div>
@@ -374,7 +428,15 @@ export function SandboxPage({
           ) : (
             <span className="pill" title={meta.note}>SNAPSHOT</span>
           )}
-          <button type="button" className="btn btn-sm" onClick={() => void fetchData(symbol, timeframe, meta.feed === 'coinbase' ? historyDepth : 240, true)} disabled={loading}>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              if (!confirmDiscardOpenTrade('Refreshing')) return;
+              void fetchData(symbol, timeframe, meta.feed === 'coinbase' ? historyDepth : 240, true);
+            }}
+            disabled={loading}
+          >
             <RefreshCw size={13} /> Refresh
           </button>
         </div>
@@ -385,14 +447,30 @@ export function SandboxPage({
           <div className="sandbox-toolbar">
             <div className="segmented" role="group" aria-label="Select symbol">
               {SYMBOLS.map((s) => (
-                <button key={s.id} type="button" className={`seg-btn ${symbol === s.id ? 'active' : ''}`} onClick={() => setSymbol(s.id)}>
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`seg-btn ${symbol === s.id ? 'active' : ''}`}
+                  onClick={() => {
+                    if (s.id === symbol || !confirmDiscardOpenTrade('Switching symbol')) return;
+                    setSymbol(s.id);
+                  }}
+                >
                   {s.shortLabel}
                 </button>
               ))}
             </div>
             <div className="segmented" role="group" aria-label="Select timeframe">
               {allowedTfs.map((tf) => (
-                <button key={tf} type="button" className={`seg-btn mono ${timeframe === tf ? 'active' : ''}`} onClick={() => setTimeframe(tf)}>
+                <button
+                  key={tf}
+                  type="button"
+                  className={`seg-btn mono ${timeframe === tf ? 'active' : ''}`}
+                  onClick={() => {
+                    if (tf === timeframe || !confirmDiscardOpenTrade('Switching timeframe')) return;
+                    setTimeframe(tf);
+                  }}
+                >
                   {tf.toUpperCase()}
                 </button>
               ))}
@@ -404,7 +482,10 @@ export function SandboxPage({
                     key={opt.value}
                     type="button"
                     className={`seg-btn mono ${historyDepth === opt.value ? 'active' : ''}`}
-                    onClick={() => setHistoryDepth(opt.value)}
+                    onClick={() => {
+                      if (opt.value === historyDepth || !confirmDiscardOpenTrade('Changing history depth')) return;
+                      setHistoryDepth(opt.value);
+                    }}
                   >
                     {opt.label}
                   </button>
@@ -413,7 +494,7 @@ export function SandboxPage({
             )}
             <div className="segmented" role="group" aria-label="Session shading">
               <button type="button" className={`seg-btn ${sessionMode === 'off' ? 'active' : ''}`} onClick={() => setSessionMode('off')}>No Sess</button>
-              <button type="button" className={`seg-btn ${sessionMode === 'global' ? 'active' : ''}`} onClick={() => setSessionMode('global')} title="Asia (05:30–12:30 IST), London (12:30–15:30 IST), NY (17:30–21:30 IST)">LDN/NY</button>
+              <button type="button" className={`seg-btn ${sessionMode === 'global' ? 'active' : ''}`} onClick={() => setSessionMode('global')} title="Winter UTC/IST: Asia (05:30–12:30), London (12:30–15:30), NY (17:30–21:30 IST; −1 hr in US/UK DST)">LDN/NY</button>
               <button type="button" className={`seg-btn ${sessionMode === 'nse' ? 'active' : ''}`} onClick={() => setSessionMode('nse')} title="NSE Cash Market (09:15–15:30 IST, Mon–Fri)">NSE IST</button>
             </div>
             <div className="segmented" role="group" aria-label="Clock timezone">
@@ -518,7 +599,12 @@ export function SandboxPage({
                 type="button"
                 className={`btn btn-sm ${replayOn ? 'btn-primary' : ''}`}
                 onClick={toggleReplay}
-                disabled={!series}
+                disabled={!series || (!replayOn && series.candles.length < MIN_REPLAY_BARS)}
+                title={
+                  series && !replayOn && series.candles.length < MIN_REPLAY_BARS
+                    ? `Need ≥ ${MIN_REPLAY_BARS} bars for Blind Replay — switch to 15m/1H or Coinbase`
+                    : undefined
+                }
               >
                 {replayOn ? 'Exit Replay' : 'Blind Replay Mode'}
               </button>
@@ -531,7 +617,7 @@ export function SandboxPage({
                     className="btn btn-sm btn-icon"
                     disabled={replayCount <= 20 || openTrade !== null}
                     onClick={() => setReplayCount((n) => Math.max(20, n - 1))}
-                    title={openTrade ? 'Close active trade before rewinding' : 'Previous candle'}
+                    title={openTrade ? 'Close active trade before rewinding' : 'Previous candle (read-only peek)'}
                     aria-label="Previous candle"
                   >
                     <ChevronLeft size={15} />
@@ -539,7 +625,21 @@ export function SandboxPage({
                   <button type="button" className="btn btn-sm btn-icon" onClick={() => setPlaying((p) => !p)} title={playing ? 'Pause replay' : 'Play replay'} aria-label={playing ? 'Pause replay' : 'Play replay'}>
                     {playing ? <Pause size={14} /> : <Play size={14} />}
                   </button>
-                  <button id="replay-next-btn" type="button" className="btn btn-sm btn-icon" disabled={replayCount >= series.candles.length} onClick={() => setReplayCount((n) => Math.min(series.candles.length, n + 1))} title="Next candle" aria-label="Next candle">
+                  <button
+                    id="replay-next-btn"
+                    type="button"
+                    className="btn btn-sm btn-icon"
+                    disabled={replayCount >= series.candles.length}
+                    onClick={() =>
+                      setReplayCount((n) => {
+                        const next = Math.min(series.candles.length, n + 1);
+                        setMaxRevealedIndex((m) => Math.max(m, next));
+                        return next;
+                      })
+                    }
+                    title="Next candle"
+                    aria-label="Next candle"
+                  >
                     <ChevronRight size={15} />
                   </button>
                   <button
@@ -547,10 +647,12 @@ export function SandboxPage({
                     className="btn btn-sm btn-ghost"
                     disabled={openTrade !== null}
                     onClick={() => {
+                      const startAt = Math.max(MIN_REPLAY_BARS, series.candles.length - 40);
                       setPlaying(false);
                       setOpenTrade(null);
                       setLastClosedTrade(null);
-                      setReplayCount(Math.max(25, series.candles.length - 40));
+                      setReplayCount(startAt);
+                      setMaxRevealedIndex(startAt);
                     }}
                     title={openTrade ? 'Close active trade before restarting' : 'Restart replay'}
                     aria-label="Restart replay"
@@ -587,7 +689,10 @@ export function SandboxPage({
               lastClosedTrade={lastClosedTrade}
               regimeLabel={regimeInfo.label}
               sessionLabel={activeSessionTag}
+              isPeeking={isPeeking}
+              maxRevealedIndex={maxRevealedIndex}
               onPlaceTrade={(t) => {
+                if (isPeeking) return;
                 setLastClosedTrade(null);
                 setOpenTrade(t);
               }}

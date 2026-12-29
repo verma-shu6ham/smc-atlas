@@ -13,7 +13,7 @@ export const CH19_GUIDE: ChapterGuideContent = {
       ],
       bullets: [
         'Spread expands 3×–10× instantly, triggering tight stops far away from price.',
-        'Stop-Loss orders gap fill at the worse market open price (just like our realistic SL gap-fill engine in v0.7.1!).',
+        'Stop-Loss orders gap fill at the worse market open price (modeled directly by the Sandbox SL gap-fill engine).',
         'Classic "two-way whip": spike up clears BSL, slams down clears SSL, THEN moves cleanly 15–30 minutes later.',
       ],
     },

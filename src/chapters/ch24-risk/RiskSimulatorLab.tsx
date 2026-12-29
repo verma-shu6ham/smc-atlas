@@ -53,11 +53,15 @@ function runMonteCarlo(
     const pts = [100];
 
     for (let i = 0; i < trades; i++) {
+      if (eq <= 0) {
+        pts.push(0);
+        continue;
+      }
       const won = rand() < p;
       const netR = (won ? rewardR : -1) - feeR;
-      eq = Math.max(1, eq * (1 + f * netR));
+      eq = Math.max(0, eq * (1 + f * netR));
       if (eq > peak) peak = eq;
-      const dd = ((peak - eq) / peak) * 100;
+      const dd = peak > 0 ? ((peak - eq) / peak) * 100 : 100;
       if (dd > maxDd) maxDd = dd;
       if (won) streak = 0;
       else {
@@ -106,7 +110,9 @@ export function RiskSimulatorLab() {
   const stopDist = Math.abs(entryPrice - stopLoss);
   const riskCash = balance * (riskPct / 100);
   const qty = stopDist > 0 ? riskCash / stopDist : 0;
-  const feeCash = qty * entryPrice * (feeBps / 10000);
+  const notional = qty * entryPrice;
+  const leverage = balance > 0 ? notional / balance : 0;
+  const feeCash = notional * (feeBps / 10000);
   const feeR = riskCash > 0 ? feeCash / riskCash : 0;
   const breakevenWr = rewardR > feeR ? ((1 + feeR) / (1 + rewardR)) * 100 : 100;
 
@@ -115,14 +121,17 @@ export function RiskSimulatorLab() {
     [winRate, rewardR, riskPct, sampleTrades, feeR, seed]
   );
 
-  // Chart scaling for SVG (100 paths fan)
+  // Chart scaling for SVG (includes highlighted median + worst paths so nothing clips)
   const W = 640;
   const H = 220;
   const padL = 46;
   const padR = 14;
   const padT = 16;
   const padB = 26;
-  const allVals = mc.paths.slice(0, 25).flatMap((p) => p.points);
+  const sortedByFinal = [...mc.paths].sort((a, b) => a.finalEq - b.finalEq);
+  const worstPath = sortedByFinal[0];
+  const medPath = sortedByFinal[Math.floor(sortedByFinal.length / 2)];
+  const allVals = [...mc.paths.slice(0, 25), worstPath, medPath].flatMap((p) => p.points);
   const minY = Math.min(50, ...allVals);
   const maxY = Math.max(120, Math.min(400, ...allVals));
   const xPos = (idx: number) => padL + (idx / Math.max(1, sampleTrades)) * (W - padL - padR);
@@ -251,20 +260,20 @@ export function RiskSimulatorLab() {
               return <path key={idx} d={d} fill="none" stroke={col} strokeWidth={1.1} opacity={0.28} />;
             })}
 
-            {/* Highlight best, median-ish, and worst runs */}
-            {(() => {
-              const sorted = [...mc.paths].sort((a, b) => a.finalEq - b.finalEq);
-              const med = sorted[Math.floor(sorted.length / 2)];
-              const worst = sorted[0];
-              const medD = med.points.map((v, i) => `${i === 0 ? 'M' : 'L'}${xPos(i).toFixed(1)},${yPos(v).toFixed(1)}`).join(' ');
-              const worstD = worst.points.map((v, i) => `${i === 0 ? 'M' : 'L'}${xPos(i).toFixed(1)},${yPos(v).toFixed(1)}`).join(' ');
-              return (
-                <>
-                  <path d={worstD} fill="none" stroke="var(--bear)" strokeWidth={2} opacity={0.9} />
-                  <path d={medD} fill="none" stroke="var(--accent)" strokeWidth={2.4} />
-                </>
-              );
-            })()}
+            {/* Highlight median and worst runs (already included in y-axis bounds) */}
+            <path
+              d={worstPath.points.map((v, i) => `${i === 0 ? 'M' : 'L'}${xPos(i).toFixed(1)},${yPos(v).toFixed(1)}`).join(' ')}
+              fill="none"
+              stroke="var(--bear)"
+              strokeWidth={2}
+              opacity={0.9}
+            />
+            <path
+              d={medPath.points.map((v, i) => `${i === 0 ? 'M' : 'L'}${xPos(i).toFixed(1)},${yPos(v).toFixed(1)}`).join(' ')}
+              fill="none"
+              stroke="var(--accent)"
+              strokeWidth={2.4}
+            />
 
             <text x={padL} y={H - 6} fill="var(--text-muted)" fontSize="10" fontFamily="var(--font-mono)">Trade 0</text>
             <text x={W - padR} y={H - 6} textAnchor="end" fill="var(--text-muted)" fontSize="10" fontFamily="var(--font-mono)">Trade {sampleTrades} · Gold = Median · Red = Worst</text>
@@ -278,7 +287,7 @@ export function RiskSimulatorLab() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <div>
               <h3 className="panel-title">Position Sizing Calculator</h3>
-              <p className="panel-sub">Exact units + honest fee drag before entering</p>
+              <p className="panel-sub">Exact units, notional leverage &amp; honest fee drag</p>
             </div>
             <div className="segmented">
               <button type="button" className={`seg-btn mono ${currency === '₹' ? 'active' : ''}`} onClick={() => setCurrency('₹')}>₹</button>
@@ -310,12 +319,26 @@ export function RiskSimulatorLab() {
             <div><span>Stop Distance</span><strong>{stopDist.toFixed(2)} ({entryPrice > 0 ? ((stopDist / entryPrice) * 100).toFixed(2) : '0.00'}%)</strong></div>
             <div><span>Position Size (Units)</span><strong>{qty.toFixed(qty >= 10 ? 2 : 4)}</strong></div>
             <div>
+              <span>Notional / Leverage</span>
+              <strong style={{ color: leverage > 1 ? 'var(--accent)' : 'var(--bull)' }}>
+                {currency}{Math.round(notional).toLocaleString()} ({leverage.toFixed(2)}×)
+              </strong>
+            </div>
+            <div>
               <span>Fee Drag (in R)</span>
               <strong style={{ color: feeR >= 0.25 ? 'var(--bear)' : feeR >= 0.12 ? 'var(--accent)' : 'var(--bull)' }}>
                 -{feeR.toFixed(2)}R ({currency}{feeCash.toFixed(0)})
               </strong>
             </div>
           </div>
+          {leverage > 1 && (
+            <div className="feedback-line" style={{ marginTop: 10, display: 'flex', gap: 6, alignItems: 'flex-start', borderColor: 'var(--accent)', fontSize: 12 }}>
+              <ShieldAlert size={14} style={{ color: 'var(--accent)', flexShrink: 0, marginTop: 2 }} />
+              <span>
+                Uses <strong>{leverage.toFixed(2)}× leverage</strong> (margin required). Index/F&amp;O contracts (e.g., NIFTY) trade in <strong>whole lot multiples</strong> — never fractional units.
+              </span>
+            </div>
+          )}
           {feeR >= 0.25 && (
             <div className="feedback-line err" style={{ marginTop: 10, display: 'flex', gap: 6, alignItems: 'center' }}>
               <ShieldAlert size={14} style={{ flexShrink: 0 }} />
@@ -326,7 +349,7 @@ export function RiskSimulatorLab() {
 
         <div className="panel panel-pad">
           <h3 className="panel-title">What a 10-Loss Streak Does</h3>
-          <p className="panel-sub" style={{ marginBottom: 12 }}>Even a 45% win-rate system hits 10 losses in a row if you trade enough.</p>
+          <p className="panel-sub" style={{ marginBottom: 12 }}>At 45% WR, a 10-loss streak happens ~5.8% over 60 trades — rising to ~68.2% over 1,000 trades.</p>
 
           <table className="data-table">
             <thead>

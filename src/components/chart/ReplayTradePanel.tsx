@@ -24,7 +24,12 @@ interface Props {
   onLogPass: (setupTag: string, note: string) => void;
   regimeLabel?: string;
   sessionLabel?: string;
+  isPeeking?: boolean;
+  maxRevealedIndex?: number;
 }
+
+const clampNum = (v: number, min: number, max: number, fallback: number) =>
+  Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
 
 export function ReplayTradePanel({
   symbolLabel,
@@ -38,6 +43,8 @@ export function ReplayTradePanel({
   onLogPass,
   regimeLabel,
   sessionLabel,
+  isPeeking = false,
+  maxRevealedIndex = 0,
 }: Props) {
   const [direction, setDirection] = useState<'long' | 'short'>('long');
   const [setupTag, setSetupTag] = useState(SETUP_TAGS[0]);
@@ -71,16 +78,19 @@ export function ReplayTradePanel({
   const validShort = direction === 'short' && Number.isFinite(slNum) && Number.isFinite(tpNum) && slNum > entry && tpNum < entry;
   const isValid = validLong || validShort;
 
+  const safeFeeBps = clampNum(feeBps, 0, 40, 6);
+  const safeRiskPct = clampNum(riskPct, 0.25, 5, 1);
+
   const riskDist = isValid ? Math.abs(entry - slNum) : 0;
   const rewardDist = isValid ? Math.abs(tpNum - entry) : 0;
   const grossRR = riskDist > 0 ? rewardDist / riskDist : 0;
-  const feeR = riskDist > 0 ? (entry * (feeBps / 10000)) / riskDist : 0;
+  const feeR = riskDist > 0 ? (entry * (safeFeeBps / 10000)) / riskDist : 0;
   const netTargetR = grossRR - feeR;
 
   const submitTrade = () => {
-    if (!isValid || openTrade) return;
+    if (!isValid || openTrade || isPeeking) return;
     const trade: PaperTrade = {
-      id: `tr-${Date.now()}`,
+      id: `tr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       symbol: symbolLabel,
       timeframe,
       direction,
@@ -89,8 +99,8 @@ export function ReplayTradePanel({
       entryPrice: entry,
       stopLoss: slNum,
       takeProfit: tpNum,
-      riskPct,
-      feeBps,
+      riskPct: safeRiskPct,
+      feeBps: safeFeeBps,
       outcome: 'open',
       rMultiple: 0,
       regime: regimeLabel,
@@ -219,11 +229,27 @@ export function ReplayTradePanel({
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
         <label className="ticket-field">
           <span>Risk %</span>
-          <input className="ticket-input mono" type="number" min={0.25} max={5} step={0.25} value={riskPct} onChange={(e) => setRiskPct(Number(e.target.value))} />
+          <input
+            className="ticket-input mono"
+            type="number"
+            min={0.25}
+            max={5}
+            step={0.25}
+            value={riskPct}
+            onChange={(e) => setRiskPct(clampNum(Number(e.target.value), 0.25, 5, 1))}
+          />
         </label>
         <label className="ticket-field">
           <span>Fees/Slip (bps)</span>
-          <input className="ticket-input mono" type="number" min={0} max={40} step={1} value={feeBps} onChange={(e) => setFeeBps(Number(e.target.value))} />
+          <input
+            className="ticket-input mono"
+            type="number"
+            min={0}
+            max={40}
+            step={1}
+            value={feeBps}
+            onChange={(e) => setFeeBps(clampNum(Number(e.target.value), 0, 40, 6))}
+          />
         </label>
       </div>
 
@@ -243,6 +269,12 @@ export function ReplayTradePanel({
         </div>
       )}
 
+      {isPeeking && (
+        <div className="feedback-line" style={{ marginTop: 0, marginBottom: 10, borderColor: 'var(--accent)', fontSize: 11.5 }}>
+          Viewing an already-revealed bar — step forward to bar #{maxRevealedIndex} to place a new blind decision.
+        </div>
+      )}
+
       <input
         className="ticket-input"
         style={{ marginBottom: 10 }}
@@ -256,7 +288,7 @@ export function ReplayTradePanel({
           id="ticket-submit-btn"
           type="button"
           className="btn btn-sm btn-primary"
-          disabled={!isValid}
+          disabled={!isValid || isPeeking}
           onClick={submitTrade}
         >
           Execute {direction === 'long' ? 'Long' : 'Short'}
@@ -265,7 +297,9 @@ export function ReplayTradePanel({
           id="ticket-pass-btn"
           type="button"
           className="btn btn-sm"
+          disabled={isPeeking}
           onClick={() => {
+            if (isPeeking) return;
             onLogPass(setupTag, note.trim());
             setNote('');
           }}
