@@ -72,7 +72,7 @@ export function Chapter24Page({ progress, onSaveProgress, onNextChapter }: Props
       <header className="chapter-header">
         <div>
           <div className="mono" style={{ fontSize: 11.5, color: 'var(--accent)', letterSpacing: '0.07em', textTransform: 'uppercase' }}>
-            Part VI · Chapter 24 (Prioritized Early)
+            Part VI · Chapter 24
           </div>
           <h1>Risk Management, Position Sizing &amp; Expectancy</h1>
           <p className="chapter-lead">

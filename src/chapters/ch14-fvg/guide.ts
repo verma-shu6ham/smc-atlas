@@ -34,7 +34,8 @@ export const CH14_GUIDE: ChapterGuideContent = {
     { term: 'BISI', meaning: 'Bullish Fair Value Gap (Candle 3 Low > Candle 1 High).' },
     { term: 'SIBI', meaning: 'Bearish Fair Value Gap (Candle 3 High < Candle 1 Low).' },
     { term: 'CE (50%)', meaning: 'Consequent Encroachment — the exact midpoint of the FVG box.' },
-    { term: 'xFVG / IFVG', meaning: 'A gap where price closed completely through the far edge — invalidating the original FVG.' },
+    { term: 'xFVG (Invalidated)', meaning: 'A gap where price closed completely through the far edge — shown amber in Chart Sandbox.' },
+    { term: 'IFVG (Inversion FVG)', meaning: 'An invalidated FVG that price later retests from the opposite side as flipped support/resistance.' },
   ],
   smcBridge: {
     heading: 'Try Honest Mode in Chart Sandbox',

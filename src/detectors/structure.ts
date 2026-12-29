@@ -61,37 +61,53 @@ export function analyzeMarketStructure(
     const upPrice = confirmBy === 'close' ? c.close : c.high;
     const dnPrice = confirmBy === 'close' ? c.close : c.low;
 
-    if (activeHigh && upPrice > activeHigh.price) {
-      const kind: 'BOS' | 'CHoCH' = trend === 'bear' ? 'CHoCH' : 'BOS';
-      breaks.push({
-        kind,
-        direction: 'bull',
-        brokenSwingIndex: activeHigh.index,
-        brokenSwingTime: activeHigh.time,
-        brokenPrice: activeHigh.price,
-        breakIndex: i,
-        breakTime: c.time,
-        byClose: confirmBy === 'close',
-      });
-      trend = 'bull';
-      activeHigh = null; // level consumed
-      continue;
-    }
+    const checkBull = () => {
+      if (activeHigh && upPrice > activeHigh.price) {
+        if (trend !== 'neutral') {
+          const kind: 'BOS' | 'CHoCH' = trend === 'bear' ? 'CHoCH' : 'BOS';
+          breaks.push({
+            kind,
+            direction: 'bull',
+            brokenSwingIndex: activeHigh.index,
+            brokenSwingTime: activeHigh.time,
+            brokenPrice: activeHigh.price,
+            breakIndex: i,
+            breakTime: c.time,
+            byClose: confirmBy === 'close',
+          });
+        }
+        trend = 'bull';
+        activeHigh = null; // level consumed
+      }
+    };
 
-    if (activeLow && dnPrice < activeLow.price) {
-      const kind: 'BOS' | 'CHoCH' = trend === 'bull' ? 'CHoCH' : 'BOS';
-      breaks.push({
-        kind,
-        direction: 'bear',
-        brokenSwingIndex: activeLow.index,
-        brokenSwingTime: activeLow.time,
-        brokenPrice: activeLow.price,
-        breakIndex: i,
-        breakTime: c.time,
-        byClose: confirmBy === 'close',
-      });
-      trend = 'bear';
-      activeLow = null; // level consumed
+    const checkBear = () => {
+      if (activeLow && dnPrice < activeLow.price) {
+        if (trend !== 'neutral') {
+          const kind: 'BOS' | 'CHoCH' = trend === 'bull' ? 'CHoCH' : 'BOS';
+          breaks.push({
+            kind,
+            direction: 'bear',
+            brokenSwingIndex: activeLow.index,
+            brokenSwingTime: activeLow.time,
+            brokenPrice: activeLow.price,
+            breakIndex: i,
+            breakTime: c.time,
+            byClose: confirmBy === 'close',
+          });
+        }
+        trend = 'bear';
+        activeLow = null; // level consumed
+      }
+    };
+
+    // On outside bars where both break, evaluate the side opposite the candle close first so the close direction finishes as trend
+    if (c.close >= c.open) {
+      checkBear();
+      checkBull();
+    } else {
+      checkBull();
+      checkBear();
     }
   }
 
@@ -153,7 +169,7 @@ export const bosDetector: SmcDetector = {
   id: 'ch05-bos',
   chapter: 5,
   label: 'Break of Structure (BOS)',
-  shortHint: 'Draws horizontal lines where price continues the trend past a confirmed swing.',
+  shortHint: 'Simplified fractal-swing break rule marking same-trend continuations (no strong/weak filter).',
   available: true,
   paramSchema: STRUCTURE_PARAMS,
   defaultParams: {
@@ -172,7 +188,7 @@ export const chochDetector: SmcDetector = {
   id: 'ch06-choch',
   chapter: 6,
   label: 'Change of Character (CHoCH)',
-  shortHint: 'Flags the first counter-trend break warning that control may be flipping.',
+  shortHint: 'Simplified fractal-swing counter-trend break warning that control may be flipping.',
   available: true,
   paramSchema: STRUCTURE_PARAMS,
   defaultParams: {

@@ -14,7 +14,7 @@ export const CH17_GUIDE: ChapterGuideContent = {
       bullets: [
         'Above 50% (Equilibrium) = PREMIUM — historically better area to look for Shorts / taking profits on Longs.',
         'Below 50% (Equilibrium) = DISCOUNT — historically better area to look for Longs / taking profits on Shorts.',
-        'OTE (Optimal Trade Entry) = ~62% to 79% retracement pocket inside Discount (for longs) or Premium (for shorts).',
+        'OTE (Optimal Trade Entry) = 61.8%–78.6% Fibonacci retracement (rounded 62%–79%), sweet spot 70.5%. Bullish: High − r × (High − Low) · Bearish: Low + r × (High − Low).',
       ],
       analogy: {
         label: 'Real-World Analogy — Buying a Phone',
@@ -34,7 +34,7 @@ export const CH17_GUIDE: ChapterGuideContent = {
     { term: 'Dealing Range', meaning: 'The active swing leg between a valid major Swing Low and Swing High.' },
     { term: 'Equilibrium (50%)', meaning: 'The exact halfway price of the dealing range separating Premium from Discount.' },
     { term: 'Premium / Discount', meaning: 'Upper half (>50%, expensive) vs. lower half (<50%, cheap) of the current range.' },
-    { term: 'OTE (62%–79%)', meaning: 'Optimal Trade Entry — deeper retracement zone (~0.62 to 0.79 Fibonacci) often overlapping FVGs/OBs.' },
+    { term: 'OTE (61.8%–78.6%)', meaning: 'Optimal Trade Entry — deeper retracement zone (sweet spot 70.5%) often overlapping FVGs/OBs.' },
   ],
   smcBridge: {
     heading: 'Putting Parts I–IV Together Into One Story',

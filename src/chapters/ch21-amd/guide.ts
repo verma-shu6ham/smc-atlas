@@ -13,8 +13,9 @@ export const CH21_GUIDE: ChapterGuideContent = {
       ],
       bullets: [
         '1. Accumulation (Open / Asia): Sideways box building orders above and below the day’s open.',
-        '2. Manipulation (Judas Swing / London): Quick fake dip BELOW the Open (on a bullish day) sweeping SSL and trapping early breakout shorts — creating the Daily lower wick!',
-        '3. Distribution (NY Expansion → Close): Price reclaims the Open and drives strongly upward into opposing BSL — building the green body and closing near the high.',
+        '2. Manipulation (Judas Swing / London): Quick fake dip BELOW the Open on bullish days (or spike ABOVE on bearish days) sweeping resting stops.',
+        '3. Distribution (NY Expansion → Close): Real directional push opposite the Judas Swing, building the body into the close.',
+        'Bullish = OLHC (Open → Low Judas → High → Close) · Bearish = OHLC (Open → High Judas → Low → Close).',
       ],
       analogy: {
         label: 'Real-World Analogy — The Spring-Loaded Jump',
@@ -31,8 +32,9 @@ export const CH21_GUIDE: ChapterGuideContent = {
   ],
   glossary: [
     { term: 'AMD / Power of 3', meaning: 'Accumulation → Manipulation → Distribution cycle inside a daily or weekly candle.' },
+    { term: 'OLHC / OHLC', meaning: 'Bullish day sequence (Open-Low-High-Close) vs. bearish day sequence (Open-High-Low-Close).' },
     { term: 'Judas Swing', meaning: 'Early deceptive push opposite the true day’s direction to sweep resting orders.' },
-    { term: 'Daily Open Line', meaning: 'Midnight/session open price used to tell whether price is temporarily discounted (below open) or extended.' },
+    { term: 'Daily Open Line', meaning: 'Session anchor price: 00:00 NY ET for ICT FX/indices, 00:00 UTC for 24/7 crypto, or 09:15 IST for NSE cash.' },
   ],
   smcBridge: {
     heading: 'Next: Turn Context Into Execution Rules (Part VI)',

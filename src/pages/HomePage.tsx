@@ -11,15 +11,20 @@ export function HomePage({ state, onNavigate }: Props) {
   const activeCount = CHAPTERS.filter((c) => c.status === 'active').length;
   const completedCount = Object.values(state.progress).filter((p) => p.completed).length;
   const nextPending = CHAPTERS.find((c) => c.status === 'active' && !state.progress[c.id]?.completed);
-  const nextTarget = nextPending ? { id: nextPending.id, label: `Continue: Chapter ${nextPending.number}` } : { id: 'ch12', label: 'Review Part III' };
-  const part3Done = ['ch09', 'ch10', 'ch11', 'ch12'].filter((id) => state.progress[id]?.completed).length;
+  const nextTarget = nextPending
+    ? { id: nextPending.id, label: `Continue: Chapter ${nextPending.number}` }
+    : { id: 'sandbox', label: 'Practice in Chart Sandbox' };
+  const partsDone = PARTS.filter((part) => {
+    const chs = CHAPTERS.filter((c) => c.part === part.number);
+    return chs.length > 0 && chs.every((c) => state.progress[c.id]?.completed);
+  }).length;
 
   return (
     <div>
       {/* Editorial Hero */}
       <section className="hero">
         <div>
-          <div className="hero-eyebrow">Visual Price Action Workbook · v0.8 · All 26 Chapters Live</div>
+          <div className="hero-eyebrow">Visual Price Action Workbook · v0.8.3 · All 26 Chapters Live</div>
           <h1>Learn Smart Money Concepts by seeing, not memorizing.</h1>
           <p className="hero-copy">
             One slow chapter at a time. Real Coinbase history, IST/UTC sessions, honest Displacement / FVG / OB detectors (with failed zones visible), zero-leak MTF Peek, Risk Math, Backtest Stats, and Baseline Critique.
@@ -103,10 +108,10 @@ export function HomePage({ state, onNavigate }: Props) {
           <div className="metric-note">{activeCount} interactive chapters live now</div>
         </div>
         <div className="metric-cell">
-          <div className="metric-label">Part III · Liquidity</div>
-          <div className="metric-value mono">{part3Done} / 4</div>
+          <div className="metric-label">Parts Completed</div>
+          <div className="metric-value mono">{partsDone} / {PARTS.length}</div>
           <div className="metric-note">
-            {part3Done === 4 ? 'All liquidity chapters complete!' : 'Ch. 9–12 + EQH/EQL & Sweeps live'}
+            {partsDone === PARTS.length ? 'All 6 parts complete!' : 'Pass ≥80% quiz per chapter to complete'}
           </div>
         </div>
         <div className="metric-cell">

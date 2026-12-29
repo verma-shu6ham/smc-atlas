@@ -77,7 +77,7 @@ export function Chapter25Page({ trades, progress, onSaveProgress, onOpenSandbox 
       <header className="chapter-header">
         <div>
           <div className="mono" style={{ fontSize: 11.5, color: 'var(--accent)', letterSpacing: '0.07em', textTransform: 'uppercase' }}>
-            Part VI · Chapter 25 (Prioritized Early)
+            Part VI · Chapter 25
           </div>
           <h1>Backtesting, Journaling &amp; Honest Sample Stats</h1>
           <p className="chapter-lead">

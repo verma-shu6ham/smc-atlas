@@ -16,6 +16,7 @@ import {
   Home,
   Layers,
   Map,
+  Menu,
   Moon,
   Percent,
   RefreshCw,
@@ -27,6 +28,7 @@ import {
   Sun,
   Target,
   TrendingUp,
+  X,
   Zap,
   HardDriveDownload,
 } from 'lucide-react';
@@ -144,6 +146,7 @@ export default function App() {
   const [view, setView] = useState<View>('home');
   const [activeChapter, setActiveChapter] = useState<ActiveChapterId>('ch01');
   const [backupOpen, setBackupOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
@@ -179,6 +182,7 @@ export default function App() {
     if (VALID_IDS.has(id)) {
       setActiveChapter(id as ActiveChapterId);
       setView('chapter');
+      setDrawerOpen(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
@@ -256,6 +260,52 @@ export default function App() {
       ? '26-Chapter Roadmap'
       : `${partLabel} · Chapter ${String(chNum).padStart(2, '0')}`;
 
+  const renderNavSections = () => {
+    const groups = [
+      { title: 'Part I · Foundations', items: PART1_NAV },
+      { title: 'Part II · Structure', items: PART2_NAV },
+      { title: 'Part III · Liquidity', items: PART3_NAV },
+      { title: 'Part IV · POIs', items: PART4_NAV },
+      { title: 'Part V · MTF Context', items: PART5_NAV },
+      { title: 'Part VI · Execution', items: PART6_NAV },
+    ];
+    return (
+      <nav className="sidebar-nav">
+        <div className="nav-section-label">Workspace</div>
+        <button type="button" className={`nav-item ${view === 'home' ? 'active' : ''}`} onClick={() => { setView('home'); setDrawerOpen(false); }}>
+          <span className="nav-item-left"><Home size={16} /><span>Overview</span></span>
+        </button>
+
+        <button type="button" className={`nav-item ${view === 'sandbox' ? 'active' : ''}`} onClick={() => { setView('sandbox'); setDrawerOpen(false); }}>
+          <span className="nav-item-left"><CandlestickChart size={16} /><span>Chart Sandbox</span></span>
+          <span className="nav-badge">Live</span>
+        </button>
+
+        <button type="button" className={`nav-item ${view === 'roadmap' ? 'active' : ''}`} onClick={() => { setView('roadmap'); setDrawerOpen(false); }}>
+          <span className="nav-item-left"><Map size={16} /><span>Roadmap &amp; Log</span></span>
+          <span className="nav-badge">{state.bookmarks.length + (state.trades?.length ?? 0)}</span>
+        </button>
+
+        {groups.map((g) => (
+          <div key={g.title}>
+            <div className="nav-section-label" style={{ marginTop: 10 }}>{g.title}</div>
+            {g.items.map((ch) => {
+              const Icon = ch.icon;
+              const isActive = view === 'chapter' && activeChapter === ch.id;
+              const isDone = Boolean(state.progress[ch.id]?.completed);
+              return (
+                <button key={ch.id} type="button" className={`nav-item ${isActive ? 'active' : ''}`} onClick={() => openChapter(ch.id)}>
+                  <span className="nav-item-left"><Icon size={15} /><span>{ch.label}</span></span>
+                  <span className={`nav-badge ${isDone ? 'done' : ''}`}>{isDone ? 'Done' : 'Open'}</span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+    );
+  };
+
   return (
     <div className="app-shell">
       <aside className="sidebar" aria-label="Main navigation">
@@ -269,100 +319,7 @@ export default function App() {
           </div>
         </div>
 
-        <nav className="sidebar-nav">
-          <div className="nav-section-label">Workspace</div>
-          <button type="button" className={`nav-item ${view === 'home' ? 'active' : ''}`} onClick={() => setView('home')}>
-            <span className="nav-item-left"><Home size={16} /><span>Overview</span></span>
-          </button>
-
-          <button type="button" className={`nav-item ${view === 'sandbox' ? 'active' : ''}`} onClick={() => setView('sandbox')}>
-            <span className="nav-item-left"><CandlestickChart size={16} /><span>Chart Sandbox</span></span>
-            <span className="nav-badge">Live</span>
-          </button>
-
-          <button type="button" className={`nav-item ${view === 'roadmap' ? 'active' : ''}`} onClick={() => setView('roadmap')}>
-            <span className="nav-item-left"><Map size={16} /><span>Roadmap &amp; Log</span></span>
-            <span className="nav-badge">{state.bookmarks.length + (state.trades?.length ?? 0)}</span>
-          </button>
-
-          <div className="nav-section-label" style={{ marginTop: 10 }}>Part I · Foundations</div>
-          {PART1_NAV.map((ch) => {
-            const Icon = ch.icon;
-            const isActive = view === 'chapter' && activeChapter === ch.id;
-            const isDone = Boolean(state.progress[ch.id]?.completed);
-            return (
-              <button key={ch.id} type="button" className={`nav-item ${isActive ? 'active' : ''}`} onClick={() => openChapter(ch.id)}>
-                <span className="nav-item-left"><Icon size={15} /><span>{ch.label}</span></span>
-                <span className={`nav-badge ${isDone ? 'done' : ''}`}>{isDone ? 'Done' : 'Open'}</span>
-              </button>
-            );
-          })}
-
-          <div className="nav-section-label" style={{ marginTop: 10 }}>Part II · Structure</div>
-          {PART2_NAV.map((ch) => {
-            const Icon = ch.icon;
-            const isActive = view === 'chapter' && activeChapter === ch.id;
-            const isDone = Boolean(state.progress[ch.id]?.completed);
-            return (
-              <button key={ch.id} type="button" className={`nav-item ${isActive ? 'active' : ''}`} onClick={() => openChapter(ch.id)}>
-                <span className="nav-item-left"><Icon size={15} /><span>{ch.label}</span></span>
-                <span className={`nav-badge ${isDone ? 'done' : ''}`}>{isDone ? 'Done' : 'Open'}</span>
-              </button>
-            );
-          })}
-
-          <div className="nav-section-label" style={{ marginTop: 10 }}>Part III · Liquidity</div>
-          {PART3_NAV.map((ch) => {
-            const Icon = ch.icon;
-            const isActive = view === 'chapter' && activeChapter === ch.id;
-            const isDone = Boolean(state.progress[ch.id]?.completed);
-            return (
-              <button key={ch.id} type="button" className={`nav-item ${isActive ? 'active' : ''}`} onClick={() => openChapter(ch.id)}>
-                <span className="nav-item-left"><Icon size={15} /><span>{ch.label}</span></span>
-                <span className={`nav-badge ${isDone ? 'done' : ''}`}>{isDone ? 'Done' : 'Open'}</span>
-              </button>
-            );
-          })}
-
-          <div className="nav-section-label" style={{ marginTop: 10 }}>Part IV · POIs</div>
-          {PART4_NAV.map((ch) => {
-            const Icon = ch.icon;
-            const isActive = view === 'chapter' && activeChapter === ch.id;
-            const isDone = Boolean(state.progress[ch.id]?.completed);
-            return (
-              <button key={ch.id} type="button" className={`nav-item ${isActive ? 'active' : ''}`} onClick={() => openChapter(ch.id)}>
-                <span className="nav-item-left"><Icon size={15} /><span>{ch.label}</span></span>
-                <span className={`nav-badge ${isDone ? 'done' : ''}`}>{isDone ? 'Done' : 'New'}</span>
-              </button>
-            );
-          })}
-
-          <div className="nav-section-label" style={{ marginTop: 10 }}>Part V · MTF Context</div>
-          {PART5_NAV.map((ch) => {
-            const Icon = ch.icon;
-            const isActive = view === 'chapter' && activeChapter === ch.id;
-            const isDone = Boolean(state.progress[ch.id]?.completed);
-            return (
-              <button key={ch.id} type="button" className={`nav-item ${isActive ? 'active' : ''}`} onClick={() => openChapter(ch.id)}>
-                <span className="nav-item-left"><Icon size={15} /><span>{ch.label}</span></span>
-                <span className={`nav-badge ${isDone ? 'done' : ''}`}>{isDone ? 'Done' : 'New'}</span>
-              </button>
-            );
-          })}
-
-          <div className="nav-section-label" style={{ marginTop: 10 }}>Part VI · Execution</div>
-          {PART6_NAV.map((ch) => {
-            const Icon = ch.icon;
-            const isActive = view === 'chapter' && activeChapter === ch.id;
-            const isDone = Boolean(state.progress[ch.id]?.completed);
-            return (
-              <button key={ch.id} type="button" className={`nav-item ${isActive ? 'active' : ''}`} onClick={() => openChapter(ch.id)}>
-                <span className="nav-item-left"><Icon size={15} /><span>{ch.label}</span></span>
-                <span className={`nav-badge ${isDone ? 'done' : ''}`}>{isDone ? 'Done' : ch.id === 'ch24' || ch.id === 'ch25' ? 'Open' : 'New'}</span>
-              </button>
-            );
-          })}
-        </nav>
+        {renderNavSections()}
 
         <div className="sidebar-footer">
           <div className="mini-progress-wrap">
@@ -384,6 +341,15 @@ export default function App() {
       <div className="main-col">
         <header className="topbar">
           <div className="topbar-left">
+            <button
+              id="mobile-chapters-btn"
+              type="button"
+              className="btn btn-icon btn-ghost mobile-menu-btn"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Open chapter menu"
+            >
+              <Menu size={18} />
+            </button>
             <div className="mobile-brand"><BrandIcon /><span>SMC Atlas</span></div>
             <div className="topbar-crumb">SMC Atlas / <strong>{crumbLabel}</strong></div>
           </div>
@@ -512,7 +478,7 @@ export default function App() {
           <button type="button" className={`bottom-tab ${view === 'home' ? 'active' : ''}`} onClick={() => setView('home')}>
             <Home size={18} /><span>Home</span>
           </button>
-          <button type="button" className={`bottom-tab ${view === 'chapter' ? 'active' : ''}`} onClick={() => setView('chapter')}>
+          <button type="button" className={`bottom-tab ${view === 'chapter' ? 'active' : ''}`} onClick={() => setDrawerOpen(true)}>
             <BookOpen size={18} /><span>Ch. {chNum}</span>
           </button>
           <button type="button" className={`bottom-tab ${view === 'sandbox' ? 'active' : ''}`} onClick={() => setView('sandbox')}>
@@ -523,6 +489,31 @@ export default function App() {
           </button>
         </div>
       </nav>
+
+      {drawerOpen && (
+        <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)} role="dialog" aria-modal="true" aria-label="Chapter picker">
+          <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="drawer-header">
+              <div className="brand" style={{ padding: 0, border: 'none' }}>
+                <div className="brand-mark"><BrandIcon /></div>
+                <div>
+                  <div className="brand-title">SMC Atlas</div>
+                  <div className="brand-sub">{completedCount}/{CHAPTERS.length} chapters done</div>
+                </div>
+              </div>
+              <button type="button" className="btn btn-icon btn-ghost" onClick={() => setDrawerOpen(false)} aria-label="Close chapter menu">
+                <X size={18} />
+              </button>
+            </div>
+            {renderNavSections()}
+            <div className="sidebar-footer">
+              <button type="button" className="btn btn-sm" style={{ width: '100%' }} onClick={() => { setDrawerOpen(false); setBackupOpen(true); }}>
+                <HardDriveDownload size={14} /> Backup / Restore
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {backupOpen && <BackupModal state={state} onImport={(next) => setState(next)} onClose={() => setBackupOpen(false)} />}
     </div>

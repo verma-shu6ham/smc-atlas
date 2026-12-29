@@ -44,7 +44,7 @@ const CH05_QUIZ: QuizQuestion[] = [
   },
   {
     id: 'c5q4',
-    prompt: 'Compare two bullish BOS closes above 105.0: Case A closes at 105.1 on a tiny doji and stalls; Case B closes at 108.6 on a 82% body candle and continues. Which matters more?',
+    prompt: 'Compare two bullish BOS closes above 105.0: Case A closes at 105.1 on a tiny doji and stalls; Case B closes at 108.6 on an 82% body candle and continues. Which matters more?',
     options: [
       'Case A — tighter breaks always retrace less',
       'Case B — displacement close + follow-through shows real conviction',
