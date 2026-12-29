@@ -420,7 +420,7 @@ export default function App() {
             <Chapter02Page progress={state.progress['ch02']} onSaveProgress={saveChapterProgress('ch02')} onNextChapter={() => openChapter('ch03')} />
           )}
           {view === 'chapter' && activeChapter === 'ch03' && (
-            <Chapter03Page progress={state.progress['ch03']} onSaveProgress={saveChapterProgress('ch03')} onOpenSandbox={() => openChapter('ch04')} />
+            <Chapter03Page progress={state.progress['ch03']} onSaveProgress={saveChapterProgress('ch03')} onOpenSandbox={() => setView('sandbox')} />
           )}
           {view === 'chapter' && activeChapter === 'ch04' && (
             <Chapter04Page progress={state.progress['ch04']} onSaveProgress={saveChapterProgress('ch04')} onNextChapter={() => openChapter('ch05')} />
@@ -435,7 +435,7 @@ export default function App() {
             <Chapter07Page progress={state.progress['ch07']} onSaveProgress={saveChapterProgress('ch07')} onNextChapter={() => openChapter('ch08')} />
           )}
           {view === 'chapter' && activeChapter === 'ch08' && (
-            <Chapter08Page progress={state.progress['ch08']} onSaveProgress={saveChapterProgress('ch08')} onOpenSandbox={() => openChapter('ch09')} />
+            <Chapter08Page progress={state.progress['ch08']} onSaveProgress={saveChapterProgress('ch08')} onOpenSandbox={() => setView('sandbox')} />
           )}
           {view === 'chapter' && activeChapter === 'ch09' && (
             <Chapter09Page progress={state.progress['ch09']} onSaveProgress={saveChapterProgress('ch09')} onNextChapter={() => openChapter('ch10')} />

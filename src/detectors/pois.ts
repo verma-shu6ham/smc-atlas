@@ -160,10 +160,10 @@ export function findOrderBlocks(candles: OHLCV[], minRangeRatio = 1.45): OrderBl
   if (candles.length < 15) return out;
   const lastTime = candles[candles.length - 1].time;
   const disps = findDisplacements(candles, 62, minRangeRatio);
-  const fvgSet = new Set(findFVGs(candles, 0.03).map((g) => g.createdIndex));
+  const fvgKeys = new Set(findFVGs(candles, 0.03).map((g) => `${g.direction}:${g.createdIndex}`));
 
   for (const d of disps) {
-    // Look up to 2 bars before displacement for the last opposing candle
+    // Look up to 3 bars before displacement for the last opposing candle
     let obIdx = -1;
     for (let k = d.index - 1; k >= Math.max(0, d.index - 3); k--) {
       const cand = candles[k];
@@ -215,7 +215,7 @@ export function findOrderBlocks(candles: OHLCV[], minRangeRatio = 1.45): OrderBl
       top,
       bottom,
       status,
-      hasFvg: fvgSet.has(d.index + 1) || fvgSet.has(d.index),
+      hasFvg: fvgKeys.has(`${d.direction}:${d.index + 1}`),
     });
   }
 

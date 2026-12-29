@@ -12,6 +12,9 @@ interface Props {
 export function BackupModal({ state, onImport, onClose }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null);
+  const [pendingImport, setPendingImport] = useState<AppState | null>(null);
+
+  const countCompleted = (st: AppState) => Object.values(st.progress).filter((p) => p.completed).length;
 
   const handleExport = () => {
     const json = exportStateJson(state);
@@ -29,11 +32,19 @@ export function BackupModal({ state, onImport, onClose }: Props) {
     try {
       const text = await file.text();
       const imported = parseImportedState(text);
-      onImport(imported);
-      setStatus({ kind: 'ok', msg: 'Progress and bookmarks restored successfully.' });
+      setStatus(null);
+      setPendingImport(imported);
     } catch (err) {
+      setPendingImport(null);
       setStatus({ kind: 'err', msg: err instanceof Error ? err.message : 'Could not read backup JSON.' });
     }
+  };
+
+  const confirmImport = () => {
+    if (!pendingImport) return;
+    onImport(pendingImport);
+    setPendingImport(null);
+    setStatus({ kind: 'ok', msg: 'Progress, replay trades, and bookmarks restored successfully.' });
   };
 
   return (
@@ -42,7 +53,7 @@ export function BackupModal({ state, onImport, onClose }: Props) {
         <div className="panel-header">
           <div>
             <div className="panel-title">Progress Backup (Offline)</div>
-            <div className="panel-sub">Move your chapters & saved chart notes between laptop and phone</div>
+            <div className="panel-sub">Move your chapters, replay trades & saved notes between laptop and phone</div>
           </div>
           <button type="button" className="btn btn-icon btn-ghost" onClick={onClose} aria-label="Close modal">
             <X size={16} />
@@ -74,6 +85,20 @@ export function BackupModal({ state, onImport, onClose }: Props) {
               e.target.value = '';
             }}
           />
+
+          {pendingImport && (
+            <div className="feedback-line" style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 10, borderColor: 'var(--accent)' }}>
+              <div style={{ fontSize: 13, fontWeight: 600 }}>Replace current device data with this backup?</div>
+              <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                <div>Current: {countCompleted(state)} ch · {state.trades.length} trades · {state.bookmarks.length} notes</div>
+                <div>Backup:  {countCompleted(pendingImport)} ch · {pendingImport.trades.length} trades · {pendingImport.bookmarks.length} notes</div>
+              </div>
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                <button type="button" className="btn btn-sm" onClick={() => setPendingImport(null)}>Cancel</button>
+                <button type="button" className="btn btn-sm btn-primary" onClick={confirmImport}>Confirm &amp; Replace</button>
+              </div>
+            </div>
+          )}
 
           {status && (
             <div className={`feedback-line ${status.kind === 'ok' ? 'ok' : 'err'}`} style={{ marginTop: 4, display: 'flex', gap: 8, alignItems: 'center' }}>

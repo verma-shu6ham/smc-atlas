@@ -91,7 +91,7 @@ export const SPOT_DRILLS: SpotDrill[] = [
     prompt: 'Tap the candle showing the strongest buyer rejection from the lows.',
     correctIndex: 6,
     explanation:
-      'Candle #7 pushed sharply down to 92.2 (sweeping below earlier lows) and closed all the way back near its high at 99.6 — over 75% lower wick absorption.',
+      'Candle #7 pushed sharply down to 92.2 (sweeping below earlier lows) and closed all the way back near its high at 99.8 — over 75% lower wick absorption.',
     candles: [
       { time: 1, open: 103, high: 105, low: 101.5, close: 104 },
       { time: 2, open: 104, high: 106, low: 102, close: 102.5 },

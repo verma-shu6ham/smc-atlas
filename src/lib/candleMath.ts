@@ -21,7 +21,28 @@ export interface CandleAnatomy {
 
 export function analyzeCandle(candle: OHLCV): CandleAnatomy {
   const { open, high, low, close } = candle;
-  const range = Math.max(high - low, 1e-9);
+  const rawRange = high - low;
+  if (rawRange < 1e-9) {
+    return {
+      open,
+      high,
+      low,
+      close,
+      bullish: false,
+      range: 0,
+      body: 0,
+      upperWick: 0,
+      lowerWick: 0,
+      bodyPct: 0,
+      upperWickPct: 0,
+      lowerWickPct: 0,
+      closePosPct: 50,
+      archetype: 'Flat / Zero-Range Bar',
+      story: 'Open, High, Low, and Close are identical — no price range traded and zero directional conviction.',
+      tone: 'warn',
+    };
+  }
+  const range = rawRange;
   const body = Math.abs(close - open);
   const bodyTop = Math.max(open, close);
   const bodyBot = Math.min(open, close);

@@ -28,7 +28,7 @@ interface SimStats {
 }
 
 function calcAtr(candles: OHLCV[], idx: number, period = 14): number {
-  const start = Math.max(1, idx - period);
+  const start = Math.max(1, idx - period + 1);
   let sum = 0;
   let n = 0;
   for (let i = start; i <= idx; i++) {
@@ -221,7 +221,7 @@ export function BaselineCompareLab() {
   const minR = Math.min(-2, ...allVals);
   const maxR = Math.max(4, ...allVals);
   const maxLen = results ? Math.max(2, ...results.map((s) => s.curve.length)) : 2;
-  const xPos = (idx: number, len: number) => padL + (idx / Math.max(1, len - 1)) * (W - padL - padR);
+  const xPos = (idx: number) => padL + (idx / Math.max(1, maxLen - 1)) * (W - padL - padR);
   const yPos = (val: number) => padT + ((maxR - val) / Math.max(1, maxR - minR)) * (H - padT - padB);
 
   return (
@@ -324,7 +324,7 @@ export function BaselineCompareLab() {
                 ))}
                 {results.map((st) => {
                   const d = st.curve
-                    .map((v, i) => `${i === 0 ? 'M' : 'L'}${xPos(i, st.curve.length).toFixed(1)},${yPos(v).toFixed(1)}`)
+                    .map((v, i) => `${i === 0 ? 'M' : 'L'}${xPos(i).toFixed(1)},${yPos(v).toFixed(1)}`)
                     .join(' ');
                   return <path key={st.label} d={d} fill="none" stroke={st.color} strokeWidth={2.2} strokeLinejoin="round" opacity={0.92} />;
                 })}

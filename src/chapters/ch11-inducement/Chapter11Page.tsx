@@ -32,12 +32,12 @@ const CH11_QUIZ: QuizQuestion[] = [
     id: 'c11q2',
     prompt: 'A textbook bullish zone looks clean after a rally, yet price slices straight through it without bouncing. Which liquidity check is most commonly missed?',
     options: [
-      'Whether an unswept IDM pivot sat right above the zone acting as the actual stop-hunt target',
+      'Whether an unswept IDM pivot sat right below the bullish zone acting as the actual stop-hunt target',
       'Whether the trader used a tight 1-bar fractal lookback instead of a 20-bar lookback',
       'Whether price was already sweeping an HTF weekly low',
     ],
     correctIndex: 0,
-    explanation: 'Zones perched immediately behind unswept inducement frequently fail as stops below the minor pullback get raided first.',
+    explanation: 'Bullish zones perched immediately above unswept inducement frequently fail as price slices straight through to raid the stops resting below the minor pivot first.',
   },
   {
     id: 'c11q3',

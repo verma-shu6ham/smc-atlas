@@ -45,8 +45,9 @@ export const CH26_GUIDE: ChapterGuideContent = {
     { term: 'Baseline Benchmark', meaning: 'A simple non-SMC rule (breakout or coin flip) tested with the exact same fees and R:R.' },
   ],
   smcBridge: {
-    heading: 'The Complete Honest Learning Loop',
+    heading: 'You’ve Finished All 26 Chapters — The Honest Learning Loop',
     points: [
+      'Parts I–VI now connect every concept from one raw candlestick (Ch. 01) to honest baseline testing (Ch. 26).',
       'For every 1 hour reading concepts or tweaking overlays, spend 1 hour taking Blind Replay decisions on real historical Coinbase charts across Ugly Chop, News Whips, and Trends.',
     ],
   },

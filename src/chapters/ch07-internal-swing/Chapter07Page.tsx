@@ -44,7 +44,7 @@ const CH07_QUIZ: QuizQuestion[] = [
   },
   {
     id: 'c7q4',
-    prompt: 'What is the main risk of tracking 4 nested structure layers (1D, 4H, 1H, 15m, 5m, 1m) all on one chart?',
+    prompt: 'What is the main risk of tracking 6 nested structure layers (1D, 4H, 1H, 15m, 5m, 1m) all on one chart?',
     options: [
       'Every single bar breaks some tiny structure, causing conflicting signals and analysis paralysis',
       'It permanently corrupts the broker’s OHLC feed',
@@ -173,7 +173,7 @@ export function Chapter07Page({ progress, onSaveProgress, onNextChapter }: Props
                 {showInternal && (
                   <g>
                     <polyline
-                      points="36,204 88,144 126,164 176,94 202,110 230,46 268,96 300,76 342,124 382,104 450,158 492,106 520,126 566,64 604,26"
+                      points="36,204 88,144 126,164 176,94 202,110 230,46 268,96 300,76 342,124 382,104 450,158 492,88 520,116 566,64 604,26"
                       fill="none"
                       stroke="var(--accent)"
                       strokeWidth={1.8}
@@ -183,8 +183,8 @@ export function Chapter07Page({ progress, onSaveProgress, onNextChapter }: Props
                     <text x={320} y={142} textAnchor="middle" fill="var(--bear)" fontSize="11" fontWeight="600">
                       Internal LH → LL (Pullback trap!)
                     </text>
-                    <circle cx={492} cy={106} r={4.5} fill="var(--accent)" />
-                    <text x={516} y={96} fill="var(--accent)" fontSize="10.5" fontWeight="700">Internal flips ↑</text>
+                    <circle cx={492} cy={88} r={4.5} fill="var(--accent)" />
+                    <text x={504} y={82} fill="var(--accent)" fontSize="10.5" fontWeight="700">Internal flips ↑</text>
                   </g>
                 )}
               </svg>

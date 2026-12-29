@@ -35,9 +35,9 @@ export const CH21_GUIDE: ChapterGuideContent = {
     { term: 'Daily Open Line', meaning: 'Midnight/session open price used to tell whether price is temporarily discounted (below open) or extended.' },
   ],
   smcBridge: {
-    heading: 'Congratulations — You’ve Finished All 26 Chapters!',
+    heading: 'Next: Turn Context Into Execution Rules (Part VI)',
     points: [
-      'Parts I–VI now connect every single concept from one raw candlestick (Ch. 01) to honest baseline testing (Ch. 26). Next up: Appendices A–C reference sheets!',
+      'You now have structure, liquidity, POIs, sessions, news, MTF, and daily AMD context. Chapters 22–26 lock down ONE entry model, invalidation/SL/TP math, position sizing, honest backtesting, and baseline testing.',
     ],
   },
 };

@@ -30,7 +30,7 @@ const SWEEP_DRILLS = [
   {
     id: 'swd3',
     title: 'Case 3 of 3 — Below Asian Low (98)',
-    desc: 'Price dumps quickly below 98 to 94.5, immediately snaps up, leaving a 70% lower wick closing at 99.1.',
+    desc: 'Price dumps quickly below 98 to 94.5, immediately snaps up, leaving an ~85% lower wick closing at 99.1.',
     answer: 'sweep' as const,
     explanation: 'Quick spike below SSL + strong wick rejection + close back above 98 = textbook SSL Liquidity Sweep!',
     levelY: 112,
@@ -180,11 +180,22 @@ export function Chapter12Page({ progress, onSaveProgress, onOpenSandbox }: Props
                 <text x={426} y={d.levelY - 8} textAnchor="end" fill="var(--accent)" fontSize="11" fontFamily="var(--font-mono)" fontWeight="700">
                   Liquidity Pool Line
                 </text>
-                {/* Context candles */}
-                <line x1={120} y1={d.levelY + 8} x2={120} y2={d.levelY + 52} stroke="var(--text-muted)" strokeWidth={2.5} />
-                <rect x={110} y={d.levelY + 18} width={20} height={24} fill="var(--text-muted)" rx={3} opacity={0.5} />
-                <line x1={170} y1={d.levelY + 4} x2={170} y2={d.levelY + 42} stroke="var(--text-muted)" strokeWidth={2.5} />
-                <rect x={160} y={d.levelY + 12} width={20} height={22} fill="var(--text-muted)" rx={3} opacity={0.5} />
+                {/* Context candles (above Asian Low for SSL sweep, below level for BSL cases) */}
+                {d.id === 'swd3' ? (
+                  <>
+                    <line x1={120} y1={d.levelY - 52} x2={120} y2={d.levelY - 8} stroke="var(--text-muted)" strokeWidth={2.5} />
+                    <rect x={110} y={d.levelY - 42} width={20} height={24} fill="var(--text-muted)" rx={3} opacity={0.5} />
+                    <line x1={170} y1={d.levelY - 42} x2={170} y2={d.levelY - 4} stroke="var(--text-muted)" strokeWidth={2.5} />
+                    <rect x={160} y={d.levelY - 34} width={20} height={22} fill="var(--text-muted)" rx={3} opacity={0.5} />
+                  </>
+                ) : (
+                  <>
+                    <line x1={120} y1={d.levelY + 8} x2={120} y2={d.levelY + 52} stroke="var(--text-muted)" strokeWidth={2.5} />
+                    <rect x={110} y={d.levelY + 18} width={20} height={24} fill="var(--text-muted)" rx={3} opacity={0.5} />
+                    <line x1={170} y1={d.levelY + 4} x2={170} y2={d.levelY + 42} stroke="var(--text-muted)" strokeWidth={2.5} />
+                    <rect x={160} y={d.levelY + 12} width={20} height={22} fill="var(--text-muted)" rx={3} opacity={0.5} />
+                  </>
+                )}
 
                 {/* Featured decision candle */}
                 <line x1={230} y1={d.candle.h} x2={230} y2={d.candle.l} stroke={d.candle.col} strokeWidth={3.5} strokeLinecap="round" />
@@ -196,6 +207,15 @@ export function Chapter12Page({ progress, onSaveProgress, onOpenSandbox }: Props
                   fill={d.candle.col}
                   rx={4}
                 />
+                {d.id === 'swd2' && (
+                  <>
+                    <line x1={286} y1={32} x2={286} y2={68} stroke="var(--bull)" strokeWidth={2.5} strokeLinecap="round" />
+                    <rect x={274} y={38} width={24} height={22} fill="var(--bull)" rx={3} opacity={0.82} />
+                    <text x={286} y={198} textAnchor="middle" fill="var(--text-muted)" fontSize="10.5" fontFamily="var(--font-mono)">
+                      Hold
+                    </text>
+                  </>
+                )}
                 <text x={230} y={198} textAnchor="middle" fill="var(--text-secondary)" fontSize="11" fontFamily="var(--font-mono)">
                   Decision Bar
                 </text>

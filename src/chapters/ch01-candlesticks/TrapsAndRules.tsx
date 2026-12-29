@@ -48,16 +48,16 @@ export function TrapsAndRules() {
             <svg viewBox="0 0 240 120" style={{ width: '100%', height: 'auto', display: 'block' }} aria-label="Green candle with huge upper wick">
               <line x1={120} y1={14} x2={120} y2={106} stroke="var(--border)" strokeDasharray="3 4" />
               {/* Green but weak */}
-              <line x1={74} y1={18} x2={74} y2={92} stroke="var(--bull)" strokeWidth={2.5} />
-              <rect x={58} y={76} width={32} height={11} fill="var(--bull)" rx={2} />
-              <text x={74} y={110} textAnchor="middle" fill="var(--bear)" fontSize="10.5" fontWeight="600">
-                Green, yet rejected
+              <line x1={62} y1={18} x2={62} y2={92} stroke="var(--bull)" strokeWidth={2.5} />
+              <rect x={46} y={76} width={32} height={11} fill="var(--bull)" rx={2} />
+              <text x={62} y={110} textAnchor="middle" fill="var(--bear)" fontSize="9.5" fontWeight="600">
+                Green, rejected
               </text>
               {/* Red but strong close */}
-              <line x1={166} y1={18} x2={166} y2={94} stroke="var(--bear)" strokeWidth={2.5} />
-              <rect x={150} y={24} width={32} height={64} fill="var(--bear)" rx={2} />
-              <text x={166} y={110} textAnchor="middle" fill="var(--text-secondary)" fontSize="10.5" fontWeight="600">
-                Red, strong control
+              <line x1={178} y1={18} x2={178} y2={94} stroke="var(--bear)" strokeWidth={2.5} />
+              <rect x={162} y={24} width={32} height={64} fill="var(--bear)" rx={2} />
+              <text x={178} y={110} textAnchor="middle" fill="var(--text-secondary)" fontSize="9.5" fontWeight="600">
+                Red, strong close
               </text>
             </svg>
           </div>
@@ -65,7 +65,7 @@ export function TrapsAndRules() {
             <span className="pill pill-warn" style={{ alignSelf: 'flex-start' }}>Trap #2</span>
             <h3>Color Can Lie — Close Location Doesn’t</h3>
             <p>
-              Closing 1 tick above the Open paints a candle green even when sellers rejected 85% of the rally. Always ask: <strong>where inside the range did price finish?</strong>
+              Closing 1 tick above the Open paints a candle green even when sellers rejected ~78% of the rally. Always ask: <strong>where inside the range did price finish?</strong>
             </p>
           </div>
         </article>
@@ -79,16 +79,17 @@ export function TrapsAndRules() {
               <rect x={44} y={58} width={32} height={8} fill="var(--text-secondary)" rx={2} />
               <text x={120} y={66} textAnchor="middle" fill="var(--accent)" fontSize="14" fontWeight="700">→</text>
               <text x={180} y={22} textAnchor="middle" fill="var(--text-muted)" fontSize="10">15m Inside</text>
-              <line x1={154} y1={54} x2={154} y2={72} stroke="var(--bull)" strokeWidth={2} />
-              <rect x={148} y={56} width={12} height={12} fill="var(--bull)" rx={2} />
-              <line x1={172} y1={32} x2={172} y2={62} stroke="var(--bull)" strokeWidth={2} />
-              <rect x={166} y={38} width={12} height={20} fill="var(--bull)" rx={2} />
-              <line x1={190} y1={36} x2={190} y2={74} stroke="var(--bear)" strokeWidth={2} />
-              <rect x={184} y={38} width={12} height={32} fill="var(--bear)" rx={2} />
-              <line x1={208} y1={60} x2={208} y2={94} stroke="var(--bear)" strokeWidth={2} />
-              <rect x={202} y={66} width={12} height={22} fill="var(--bear)" rx={2} />
-              <text x={180} y={110} textAnchor="middle" fill="var(--text-secondary)" fontSize="10.5">
-                Same doji hides a sweep
+              {/* Strictly obeys 1H OHLC: O=58 (bar 1), H=32 (bar 2), L=94 (bar 3), C=66 (bar 4) */}
+              <line x1={154} y1={42} x2={154} y2={64} stroke="var(--bull)" strokeWidth={2} />
+              <rect x={148} y={46} width={12} height={12} fill="var(--bull)" rx={2} />
+              <line x1={172} y1={32} x2={172} y2={50} stroke="var(--bull)" strokeWidth={2} />
+              <rect x={166} y={38} width={12} height={8} fill="var(--bull)" rx={2} />
+              <line x1={190} y1={36} x2={190} y2={94} stroke="var(--bear)" strokeWidth={2} />
+              <rect x={184} y={38} width={12} height={38} fill="var(--bear)" rx={2} />
+              <line x1={208} y1={60} x2={208} y2={82} stroke="var(--bull)" strokeWidth={2} />
+              <rect x={202} y={66} width={12} height={10} fill="var(--bull)" rx={2} />
+              <text x={120} y={110} textAnchor="middle" fill="var(--text-secondary)" fontSize="9.5">
+                Same doji hides a sweep inside
               </text>
             </svg>
           </div>

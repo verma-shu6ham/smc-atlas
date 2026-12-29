@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { ArrowRight, Bookmark, CheckCircle2, Clock, Trash2, TrendingUp } from 'lucide-react';
 import { APPENDICES, CHAPTERS, PARTS } from '../chapters/registry';
+import { formatPrice } from '../lib/candleMath';
+import { SYMBOLS } from '../lib/marketApi';
 import type { AppState } from '../types/curriculum';
+
+function formatTradePrice(symbol: string, price: number): string {
+  const decimals = SYMBOLS.find((s) => s.id === symbol)?.decimals ?? 2;
+  return formatPrice(price, decimals);
+}
 
 interface Props {
   state: AppState;
@@ -198,8 +205,8 @@ export function RoadmapPage({ state, onOpenChapter, onDeleteBookmark, onDeleteTr
                     </div>
                     {tr.note && <p style={{ fontSize: 13, color: 'var(--text)' }}>{tr.note}</p>}
                     <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 3 }}>
-                      Entry {tr.entryPrice.toFixed(2)}
-                      {tr.exitPrice !== undefined ? ` → Exit ${tr.exitPrice.toFixed(2)}` : ''} · {new Date(tr.createdAt).toLocaleString()}
+                      Entry {formatTradePrice(tr.symbol, tr.entryPrice)}
+                      {tr.exitPrice !== undefined ? ` → Exit ${formatTradePrice(tr.symbol, tr.exitPrice)}` : ''} · {new Date(tr.createdAt).toLocaleString()}
                     </div>
                   </div>
                   <button type="button" className="btn btn-sm btn-ghost" onClick={() => onDeleteTrade(tr.id)} aria-label="Delete trade log">
